@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "finan-banco": {
+      "type": "stdio",
+      "command": "bash",
+      "args": ["scripts/mcp/banco.sh"]
+    }
+  }
+}
