@@ -1,7 +1,13 @@
+import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
 import { carregarEnvE2e, origemE2e, portaApiE2e, portaWebE2e, urlSaudeApi } from "./e2e/banco";
 
 const { databaseUrl } = carregarEnvE2e();
+const navegador = existsSync("/opt/google/chrome/chrome")
+  ? { channel: "chrome" as const }
+  : existsSync("/usr/bin/chromium")
+    ? { launchOptions: { executablePath: "/usr/bin/chromium" } }
+    : {};
 
 export default defineConfig({
   testDir: "./e2e",
@@ -17,8 +23,8 @@ export default defineConfig({
     timezoneId: "America/Sao_Paulo",
     trace: "on-first-retry",
   },
-  // Chrome já instalado no sistema (Omarchy). Não baixa o Chromium do Playwright.
-  projects: [{ name: "mobile", use: { ...devices["Pixel 5"], channel: "chrome" } }],
+  // Usa o Google Chrome do sistema quando presente ou o Chromium instalado (/usr/bin/chromium).
+  projects: [{ name: "mobile", use: { ...devices["Pixel 5"], ...navegador } }],
   webServer: [
     {
       command: "npm run dev:api",
