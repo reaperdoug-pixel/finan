@@ -340,6 +340,52 @@ describe("listar e filtros", () => {
     const p2 = (await listar(t, "?limite=1&pagina=2")).json().lancamentos as Lanc[];
     expect(p2[0]!.descricao).toBe("velho");
   });
+
+  it("busca por descrição ou observação, escapa curingas SQL e isola por titular", async () => {
+    const t = await entrar(env, { papel: "titular" });
+    const outro = await entrar(env, { papel: "titular" });
+    const { cat, conta } = await folhaEConta(t);
+    const alheio = await folhaEConta(outro);
+
+    await criar(t, {
+      categoriaId: cat.id,
+      contaId: conta.id,
+      valor: 4500,
+      data: "2026-11-10",
+      descricao: "Padaria Central",
+      observacao: "Café da manhã",
+    });
+    await criar(t, {
+      categoriaId: cat.id,
+      contaId: conta.id,
+      valor: 9900,
+      data: "2026-11-11",
+      descricao: "Taxa 100% digital",
+      observacao: "Desconto_especial",
+    });
+    await criar(outro, {
+      categoriaId: alheio.cat.id,
+      contaId: alheio.conta.id,
+      valor: 1234,
+      data: "2026-11-12",
+      descricao: "Padaria Central",
+    });
+
+    const porDesc = (await listar(t, "?busca=padaria")).json().lancamentos as Lanc[];
+    expect(porDesc.map((x) => x.descricao)).toEqual(["Padaria Central"]);
+
+    const porObs = (await listar(t, `?busca=${encodeURIComponent("manhã")}`)).json()
+      .lancamentos as Lanc[];
+    expect(porObs.map((x) => x.descricao)).toEqual(["Padaria Central"]);
+
+    // % e _ não devem casar tudo como curingas LIKE.
+    const porPct = (await listar(t, `?busca=${encodeURIComponent("100%")}`)).json()
+      .lancamentos as Lanc[];
+    expect(porPct.map((x) => x.descricao)).toEqual(["Taxa 100% digital"]);
+
+    const porSub = (await listar(t, "?busca=_especial")).json().lancamentos as Lanc[];
+    expect(porSub.map((x) => x.descricao)).toEqual(["Taxa 100% digital"]);
+  });
 });
 
 describe("alterar lançamento", () => {

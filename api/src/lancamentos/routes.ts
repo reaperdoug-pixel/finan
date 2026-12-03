@@ -79,6 +79,7 @@ const consultaLista = z.object({
   status: status.optional(),
   dataDesde: data.optional(),
   dataAte: data.optional(),
+  busca: z.string().trim().min(1).max(100).optional(),
   limite: z.coerce.number().int().min(1).max(100).default(50),
   pagina: z.coerce.number().int().min(1).default(1),
 });
@@ -120,6 +121,7 @@ export function rotasLancamentos(app: FastifyInstance, cfg: AuthConfig): void {
       status: q.data.status,
       dataDesde: q.data.dataDesde,
       dataAte: q.data.dataAte,
+      busca: q.data.busca,
       limite: q.data.limite,
       pagina: q.data.pagina,
     });

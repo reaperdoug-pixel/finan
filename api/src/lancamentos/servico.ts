@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, lte, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, lte, or, type SQL } from "drizzle-orm";
 import { camposInativacao, camposReativacao } from "../ciclo-de-vida.js";
 import type { Db } from "../db/client.js";
 import { categoria, conta, contato, lancamento } from "../db/schema.js";
@@ -172,8 +172,13 @@ export interface FiltroLancamentos {
   status?: StatusLancamento;
   dataDesde?: string;
   dataAte?: string;
+  busca?: string;
   limite: number;
   pagina: number;
+}
+
+function escaparLike(s: string): string {
+  return s.replace(/[\\%_]/g, "\\$&");
 }
 
 export async function listarLancamentos(
@@ -190,6 +195,10 @@ export async function listarLancamentos(
   if (f.status) condicoes.push(eq(lancamento.status, f.status));
   if (f.dataDesde) condicoes.push(gte(lancamento.data, f.dataDesde));
   if (f.dataAte) condicoes.push(lte(lancamento.data, f.dataAte));
+  if (f.busca) {
+    const padrao = `%${escaparLike(f.busca)}%`;
+    condicoes.push(or(ilike(lancamento.descricao, padrao), ilike(lancamento.observacao, padrao))!);
+  }
   const where = and(...condicoes);
 
   const [tot] = await db.select({ n: count() }).from(lancamento).where(where);

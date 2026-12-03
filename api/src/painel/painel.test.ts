@@ -185,12 +185,19 @@ describe("painel: números", () => {
     const p = r.json() as Painel;
     expect(p.mes).toBe("2026-05");
     expect(p.mesAnterior).toBe("2026-04");
+    expect(p.contaId).toBeNull();
     expect(p.atual).toEqual({ mes: "2026-05", receitas: 500000, despesas: 120000 });
     expect(p.anterior).toEqual({ mes: "2026-04", receitas: 0, despesas: 80000 });
     expect(p.serie).toHaveLength(6);
     expect(p.serie[0]!.mes).toBe(deslocarMes("2026-05", -5));
     expect(p.serie[5]).toEqual(p.atual);
-    expect(p.previstosDoMes).toEqual({ quantidade: 1, receitas: 0, despesas: 45000 });
+    expect(p.previstosDoMes).toEqual({
+      quantidade: 1,
+      quantidadeReceitas: 0,
+      quantidadeDespesas: 1,
+      receitas: 0,
+      despesas: 45000,
+    });
     // Saldo: 10000 + 500000 - 120000 - 80000 (só realizados ativos).
     expect(p.contas?.total).toBe(310000);
     expect(Number.isInteger(p.atual.receitas)).toBe(true);
@@ -308,20 +315,84 @@ describe("painel: números", () => {
     });
   });
 
-  it("previsto com data passada conta como atrasado, em qualquer mês", async () => {
+  it("previsto com data passada conta como atrasado, em qualquer mês, separado por tipo", async () => {
     const t = await entrar(env, { papel: "titular" });
-    const cat = await categoria(t, "despesa");
+    const desp = await categoria(t, "despesa");
+    const rec = await categoria(t, "receita");
     const c = await conta(t);
     await lancar(t, {
-      categoriaId: cat.id,
+      categoriaId: desp.id,
       contaId: c.id,
       valor: 15000,
       data: "2026-02-01",
       status: "previsto",
     });
+    await lancar(t, {
+      categoriaId: rec.id,
+      contaId: c.id,
+      valor: 22000,
+      data: "2026-02-02",
+      status: "previsto",
+    });
     const p = (await painel(t, "?mes=2026-06")).json() as Painel;
-    expect(p.atrasados).toEqual({ quantidade: 1, receitas: 0, despesas: 15000 });
+    expect(p.atrasados).toEqual({
+      quantidade: 2,
+      quantidadeReceitas: 1,
+      quantidadeDespesas: 1,
+      receitas: 22000,
+      despesas: 15000,
+    });
     expect(p.previstosDoMes.quantidade).toBe(0);
+  });
+
+  it("filtra por contaId mantendo a lista completa de contas e isola conta alheia/inativa/sem permissão", async () => {
+    const t = await entrar(env, { papel: "titular" });
+    const outro = await entrar(env, { papel: "titular" });
+    const rec = await categoria(t, "receita");
+    const desp = await categoria(t, "despesa");
+    const c1 = await conta(t, 10000);
+    const c2 = await conta(t, 5000);
+    const cInativa = await conta(t, 0);
+    const contaOutro = await conta(outro, 9900);
+
+    await lancar(t, { categoriaId: rec.id, contaId: c1.id, valor: 300000, data: "2026-09-05" });
+    await lancar(t, { categoriaId: desp.id, contaId: c1.id, valor: 40000, data: "2026-09-06" });
+    await lancar(t, { categoriaId: desp.id, contaId: c2.id, valor: 90000, data: "2026-09-07" });
+    await lancar(t, {
+      categoriaId: desp.id,
+      contaId: c2.id,
+      valor: 25000,
+      data: "2026-09-20",
+      status: "previsto",
+    });
+
+    expect(
+      (await chamar(env, t, "POST", `/contas/${cInativa.id}/inativar`, { senha: SENHA })).statusCode,
+    ).toBe(200);
+
+    const r = await painel(t, `?mes=2026-09&contaId=${c1.id}`);
+    expect(r.statusCode, r.body).toBe(200);
+    const p = r.json() as Painel;
+    expect(p.contaId).toBe(c1.id);
+    expect(p.atual).toEqual({ mes: "2026-09", receitas: 300000, despesas: 40000 });
+    expect(p.previstosDoMes.quantidade).toBe(0);
+    expect(p.despesasPorCategoria).toEqual([{ id: desp.id, nome: desp.nome, valor: 40000, anterior: 0 }]);
+    expect(p.contas?.itens.map((x) => x.id).sort()).toEqual([c1.id, c2.id].sort());
+
+    // UUID inválido: 400; conta inexistente, inativa ou de outro titular: 404.
+    expect((await painel(t, "?contaId=nao-uuid")).statusCode).toBe(400);
+    expect((await painel(t, `?contaId=${randomUUID()}`)).statusCode).toBe(404);
+    expect((await painel(t, `?contaId=${cInativa.id}`)).statusCode).toBe(404);
+    expect((await painel(t, `?contaId=${contaOutro.id}`)).statusCode).toBe(404);
+
+    // Vinculado sem ver em contas não pode filtrar por contaId.
+    const v = await inserirUsuario(env, {
+      papel: "vinculado",
+      titularId: t.titularId,
+      permissoes: { lancamentos: { ver: true } },
+    });
+    const sessao = { ...(await logar(env, v.email)), id: v.id, titularId: t.titularId };
+    expect((await painel(sessao, `?contaId=${c1.id}`)).statusCode).toBe(403);
   });
 
   it("sem parâmetro usa o mês atual de São Paulo", async () => {

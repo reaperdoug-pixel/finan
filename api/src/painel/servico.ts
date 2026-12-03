@@ -1,6 +1,6 @@
 import { and, eq, gte, lt, lte, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { categoria, lancamento } from "../db/schema.js";
+import { categoria, conta, lancamento } from "../db/schema.js";
 import { listarContas, type TipoConta } from "../contas/servico.js";
 
 /**
@@ -11,6 +11,25 @@ import { listarContas, type TipoConta } from "../contas/servico.js";
 
 const FUSO = "America/Sao_Paulo";
 export const MESES_DA_SERIE = 6;
+
+export type CodigoErroPainel = "conta_nao_encontrada";
+
+export class ErroPainel extends Error {
+  constructor(
+    readonly codigo: CodigoErroPainel,
+    mensagem: string,
+  ) {
+    super(mensagem);
+  }
+}
+
+export interface ResumoPrevistos {
+  quantidade: number;
+  quantidadeReceitas: number;
+  quantidadeDespesas: number;
+  receitas: number;
+  despesas: number;
+}
 
 export interface TotaisMes {
   mes: string;
@@ -50,11 +69,12 @@ export interface Painel {
   mes: string;
   mesAnterior: string;
   hoje: string;
+  contaId: string | null;
   atual: TotaisMes;
   anterior: TotaisMes;
   serie: TotaisMes[];
-  previstosDoMes: { quantidade: number; receitas: number; despesas: number };
-  atrasados: { quantidade: number; receitas: number; despesas: number };
+  previstosDoMes: ResumoPrevistos;
+  atrasados: ResumoPrevistos;
   /** `null` quando o usuário não pode ver categorias. */
   despesasPorCategoria: GastoPorCategoria[] | null;
   /** Mesma leitura das despesas, para receitas. `null` quando não pode ver categorias. */
@@ -100,18 +120,30 @@ export async function montarPainel(
   db: Db,
   titularId: string,
   mes: string,
-  opcoes: { verCategorias: boolean; verContas: boolean; agora?: Date },
+  opcoes: { verCategorias: boolean; verContas: boolean; contaId?: string; agora?: Date },
 ): Promise<Painel> {
+  if (opcoes.contaId) {
+    const [c] = await db
+      .select({ id: conta.id })
+      .from(conta)
+      .where(
+        and(eq(conta.id, opcoes.contaId), eq(conta.titularId, titularId), eq(conta.ativo, true)),
+      );
+    if (!c) throw new ErroPainel("conta_nao_encontrada", "Conta não encontrada");
+  }
+
   const hoje = dataDeHoje(opcoes.agora);
   const mesAnterior = deslocarMes(mes, -1);
   const inicioSerie = deslocarMes(mes, -(MESES_DA_SERIE - 1));
   const mesDoLancamento = sql<string>`to_char(${lancamento.data}, 'YYYY-MM')`;
   const total = sql<string>`coalesce(sum(${lancamento.valor}), 0)`;
+  const filtroConta = opcoes.contaId ? eq(lancamento.contaId, opcoes.contaId) : undefined;
 
   const realizadosAtivos = and(
     eq(lancamento.titularId, titularId),
     eq(lancamento.ativo, true),
     eq(lancamento.status, "realizado"),
+    ...(filtroConta ? [filtroConta] : []),
   );
 
   // Série dos últimos meses: receitas e despesas realizadas por mês.
@@ -145,8 +177,9 @@ export async function montarPainel(
     eq(lancamento.titularId, titularId),
     eq(lancamento.ativo, true),
     eq(lancamento.status, "previsto"),
+    ...(filtroConta ? [filtroConta] : []),
   );
-  const agregarPrevistos = async (filtro: ReturnType<typeof and>) => {
+  const agregarPrevistos = async (filtro: ReturnType<typeof and>): Promise<ResumoPrevistos> => {
     const linhas = await db
       .select({
         tipo: lancamento.tipo,
@@ -158,8 +191,12 @@ export async function montarPainel(
       .groupBy(lancamento.tipo);
     const r = linhas.find((l) => l.tipo === "receita");
     const d = linhas.find((l) => l.tipo === "despesa");
+    const quantidadeReceitas = num(r?.n);
+    const quantidadeDespesas = num(d?.n);
     return {
-      quantidade: num(r?.n) + num(d?.n),
+      quantidade: quantidadeReceitas + quantidadeDespesas,
+      quantidadeReceitas,
+      quantidadeDespesas,
       receitas: num(r?.total),
       despesas: num(d?.total),
     };
@@ -279,6 +316,7 @@ export async function montarPainel(
     mes,
     mesAnterior,
     hoje,
+    contaId: opcoes.contaId ?? null,
     atual,
     anterior,
     serie,

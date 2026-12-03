@@ -542,6 +542,12 @@ const casos: Caso[] = [
     adminRota: true,
     intacto: async (a) => expect(await ativo("contato", a.contatoInativoId)).toBe(false),
   },
+  {
+    nome: "GET /painel?contaId=A",
+    metodo: "GET",
+    url: (a) => `/painel?contaId=${a.contaId}`,
+    espera: 404,
+  },
 ];
 
 describe("catálogo fecha todas as rotas", () => {
@@ -610,6 +616,7 @@ describe("isolamento entre titulares", () => {
       `/lancamentos?categoriaId=${a.categoriaId}&limite=100`,
       `/lancamentos?contaId=${a.contaId}&limite=100`,
       `/lancamentos?contatoId=${a.contatoId}&limite=100`,
+      "/lancamentos?busca=iso&limite=100",
       "/painel",
       `/painel?mes=${new Date().toISOString().slice(0, 7)}`,
       "/inativos",
