@@ -10,3 +10,6 @@ uploads/
 playwright-report/
 test-results/
 blob-report/
+
+# Referências visuais locais (prints de outros apps; repositório é público)
+Modelos_teste/
