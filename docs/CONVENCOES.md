@@ -199,6 +199,8 @@ Pergunta e-mail e nome do titular e pede a senha duas vezes, **sem mostrar o que
 
 Dois papéis: `finan_owner` (dono, roda migrações) e `finan_app` (usado pela API; sem `DELETE` em nada e só `SELECT`/`INSERT` no log). Bancos: `finan_dev` e `finan_test`. As variáveis estão em `.env.example`; copie para `.env` e preencha só localmente (o `.env` fica fora do git).
 
+Só em dev há um terceiro papel, `finan_mcp_ro`, para o agente de código consultar o `finan_dev` pelo MCP Toolbox (servidor `finan-banco` em `.mcp.json`). Ele só lê: transações read-only, `statement_timeout` de 15 s e nenhum acesso a `senha_hash`, `token_hash` e `csrf_token`. Para configurar: instale o binário `toolbox` (MCP Toolbox for Databases) no `PATH` ou em `~/.local/bin`, coloque `MCP_DATABASE_URL` no `.env` e rode `bash scripts/mcp/criar-papel-leitura.sh` (pede o `sudo`). Rode o script de novo quando uma migração criar uma tabela com segredo. `scripts/mcp/banco.sh` recusa qualquer URL que não seja `finan_mcp_ro` em localhost/`finan_dev`.
+
 ```bash
 npm run db:generate -w api   # gera migração a partir de api/src/db/schema.ts
 npm run db:migrate -w api    # aplica migrações pendentes e reaplica permissões (finan_dev)
