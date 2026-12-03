@@ -50,6 +50,7 @@ export function Lancamentos() {
   const contaFiltro = params.get("contaId") ?? "";
   const catFiltro = params.get("categoriaId") ?? "";
   const contatoFiltro = params.get("contatoId") ?? "";
+  const buscaFiltro = params.get("busca") ?? "";
 
   const [lista, setLista] = useState<Lancamento[]>([]);
   const [total, setTotal] = useState(0);
@@ -64,7 +65,15 @@ export function Lancamentos() {
   const [inativarId, setInativarId] = useState<string | null>(null);
   const [recarregarSeq, setRecarregarSeq] = useState(0);
   const [mostrarFiltros, setMostrarFiltros] = useState(
-    Boolean(todosMeses || tipoFiltro || statusFiltro || contaFiltro || catFiltro || contatoFiltro),
+    Boolean(
+      todosMeses ||
+        tipoFiltro ||
+        statusFiltro ||
+        contaFiltro ||
+        catFiltro ||
+        contatoFiltro ||
+        buscaFiltro,
+    ),
   );
 
   const podeVerCats = permissoes.categorias.ver;
@@ -78,6 +87,7 @@ export function Lancamentos() {
     contaFiltro,
     catFiltro,
     contatoFiltro,
+    buscaFiltro,
   ].filter(Boolean).length;
   const filtrosVisiveis = mostrarFiltros || qtdFiltros > 0;
 
@@ -102,11 +112,12 @@ export function Lancamentos() {
       if (contaFiltro) q.set("contaId", contaFiltro);
       if (catFiltro) q.set("categoriaId", catFiltro);
       if (contatoFiltro) q.set("contatoId", contatoFiltro);
+      if (buscaFiltro.trim()) q.set("busca", buscaFiltro.trim());
       q.set("limite", String(LIMITE_PAGINA));
       q.set("pagina", String(pag));
       return q.toString();
     },
-    [mes, todosMeses, tipoFiltro, statusFiltro, contaFiltro, catFiltro, contatoFiltro],
+    [mes, todosMeses, tipoFiltro, statusFiltro, contaFiltro, catFiltro, contatoFiltro, buscaFiltro],
   );
 
   // Carrega listas auxiliares só se o usuário tiver permissão (evita 403 para vinculados parciais).
@@ -196,7 +207,7 @@ export function Lancamentos() {
   const nomeContato = (id: string | null) => (id ? (contatos.find((c) => c.id === id)?.nome ?? "") : "");
   const contatoFiltrado = contatoFiltro ? contatos.find((c) => c.id === contatoFiltro) : null;
   const temFiltro = Boolean(
-    todosMeses || tipoFiltro || statusFiltro || contaFiltro || catFiltro || contatoFiltro,
+    todosMeses || tipoFiltro || statusFiltro || contaFiltro || catFiltro || contatoFiltro || buscaFiltro,
   );
 
   return (
@@ -256,6 +267,13 @@ export function Lancamentos() {
 
       {filtrosVisiveis ? (
       <div className="barra-filtros" aria-label="Filtros de lançamentos">
+        <input
+          type="search"
+          aria-label="Buscar por descrição ou observação"
+          placeholder="Buscar descrição ou observação…"
+          value={buscaFiltro}
+          onChange={(e) => atualizarFiltro({ busca: e.target.value || null })}
+        />
         <select
           aria-label="Filtrar por tipo"
           value={tipoFiltro}
@@ -328,6 +346,7 @@ export function Lancamentos() {
                 contaId: null,
                 categoriaId: null,
                 contatoId: null,
+                busca: null,
               })
             }
           >
@@ -378,6 +397,7 @@ export function Lancamentos() {
       {editando ? (
         <FormLancamento
           inicial={editando === "novo" ? null : editando}
+          tipoPadrao={editando === "novo" && tipoFiltro ? tipoFiltro : undefined}
           categorias={opcoesCat}
           contas={contas}
           contatos={contatos}

@@ -1,6 +1,9 @@
 export type NomeIcone =
   | "painel"
   | "lancamentos"
+  | "despesa"
+  | "receita"
+  | "analises"
   | "categorias"
   | "contas"
   | "contatos"
@@ -20,7 +23,12 @@ export type NomeIcone =
   | "info"
   | "copiar"
   | "check"
-  | "menu";
+  | "menu"
+  | "buscar"
+  | "olho"
+  | "olho-fechado"
+  | "casa"
+  | "seta-dir";
 
 const svg = {
   viewBox: "0 0 24 24",
@@ -52,6 +60,28 @@ export function Icone({ nome }: { nome: NomeIcone }) {
       return (
         <svg {...svg}>
           <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
+        </svg>
+      );
+    case "despesa":
+      return (
+        <svg {...svg}>
+          <path d="M4 7l5.5 5.5 4-4L20 15M15 15h5v-5" />
+        </svg>
+      );
+    case "receita":
+      return (
+        <svg {...svg}>
+          <path d="M4 17l5.5-5.5 4 4L20 9M15 9h5v5" />
+        </svg>
+      );
+    case "analises":
+      return (
+        <svg {...svg}>
+          <path d="M4 19h16M7 15l3.5-4 3 2.5L18 8" />
+          <circle cx="7" cy="15" r="1" fill="currentColor" stroke="none" />
+          <circle cx="10.5" cy="11" r="1" fill="currentColor" stroke="none" />
+          <circle cx="13.5" cy="13.5" r="1" fill="currentColor" stroke="none" />
+          <circle cx="18" cy="8" r="1" fill="currentColor" stroke="none" />
         </svg>
       );
     case "categorias":
@@ -181,6 +211,38 @@ export function Icone({ nome }: { nome: NomeIcone }) {
           <circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none" />
           <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
           <circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case "buscar":
+      return (
+        <svg {...svg}>
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="m16 16 4.5 4.5" />
+        </svg>
+      );
+    case "olho":
+      return (
+        <svg {...svg}>
+          <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" />
+          <circle cx="12" cy="12" r="2.5" />
+        </svg>
+      );
+    case "olho-fechado":
+      return (
+        <svg {...svg}>
+          <path d="M3 3l18 18M10.6 10.6a2.5 2.5 0 0 0 3.4 3.4M9.4 5.4A10.7 10.7 0 0 1 12 5c6 0 9.5 7 9.5 7a16.8 16.8 0 0 1-3.3 4.2M6.2 7.8A16.8 16.8 0 0 0 2.5 12s3.5 7 9.5 7c1.6 0 3-.4 4.2-1" />
+        </svg>
+      );
+    case "casa":
+      return (
+        <svg {...svg}>
+          <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />
+        </svg>
+      );
+    case "seta-dir":
+      return (
+        <svg {...svg}>
+          <path d="m9 6 6 6-6 6" />
         </svg>
       );
     default: {

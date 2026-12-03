@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { ApiErro } from "../api";
 import { destinoAposLogin, sessaoExpirou } from "../destino";
 import { rotaInicial } from "../rotas";
 import { useSessao } from "../sessao";
-import { MarcaFinan } from "../componentes/MarcaFinan";
+import { MarcaFinan, NomeFinan } from "../componentes/MarcaFinan";
+import { AberturaFinan } from "../componentes/AberturaFinan";
 
 export function Login() {
   const { me, entrar, carregando } = useSessao();
@@ -15,8 +16,12 @@ export function Login() {
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  // Depois de entrar, a abertura toca antes de ir para o app; o destino fica guardado aqui.
+  const [abertura, setAbertura] = useState<{ destino: string; origem: DOMRect | null } | null>(null);
+  const emblema = useRef<HTMLSpanElement>(null);
 
-  if (!carregando && me) {
+  // `enviando` segura o redirecionamento automático entre a sessão chegar e a abertura começar.
+  if (!carregando && me && !enviando && !abertura) {
     return (
       <Navigate
         to={destinoAposLogin(local.state, rotaInicial(me.permissoes, me.usuario.papel))}
@@ -31,8 +36,9 @@ export function Login() {
     setEnviando(true);
     try {
       const dados = await entrar(email, senha);
-      nav(destinoAposLogin(local.state, rotaInicial(dados.permissoes, dados.usuario.papel)), {
-        replace: true,
+      setAbertura({
+        destino: destinoAposLogin(local.state, rotaInicial(dados.permissoes, dados.usuario.papel)),
+        origem: emblema.current?.getBoundingClientRect() ?? null,
       });
     } catch (err) {
       setErro(err instanceof ApiErro ? err.message : "Não foi possível entrar");
@@ -43,10 +49,22 @@ export function Login() {
 
   return (
     <div className="login">
-      <form className="caixa" onSubmit={(e) => void enviar(e)}>
+      {abertura ? (
+        <AberturaFinan
+          origem={abertura.origem}
+          aoTerminar={() => nav(abertura.destino, { replace: true })}
+        />
+      ) : null}
+      <form
+        className={`caixa${abertura ? " saindo" : ""}`}
+        aria-hidden={abertura ? true : undefined}
+        onSubmit={(e) => void enviar(e)}
+      >
         <h1 className="marca">
-          <MarcaFinan />
-          <span className="marca-nome">finan</span>
+          <span className="login-emblema" ref={emblema}>
+            <MarcaFinan tamanho={46} />
+          </span>
+          <NomeFinan altura={22} />
         </h1>
         <p className="meta">Controle de receitas, despesas e contas</p>
         <label>

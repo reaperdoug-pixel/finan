@@ -62,19 +62,19 @@ O E2E **não** reutiliza o `dev` (que aponta para `finan_dev`). Sobe a API em `1
 
 ### Front (web/)
 
-- React 18 + Vite; em dev o proxy manda `/api` para a API. Sessão só no cookie `httpOnly`; o CSRF fica em memória (`web/src/api.ts`). Nada de `localStorage`/`sessionStorage`/`VITE_`.
-- Telas: login, convite, redefinição de senha, painel (página inicial), lançamentos, categorias, contas, inativos, pessoas (vinculados), log e titulares (admin). Mobile-first: navegação embaixo no telefone, ao lado a partir de 800px.
-- Visual (decisão 30): tokens no topo de `web/src/estilo.css` (claro e escuro). Fundo em camadas com `radial-gradient` no `body` (barato, sem imagem). Cartões de vidro no fim do arquivo, com `backdrop-filter` só dentro de `@supports`; sem suporte, voltam à cor sólida. O bloco `.pn-hero` redefine as variáveis de cor localmente (`--hero-*`): o que está dentro dele usa os mesmos nomes de variável. Marca em `componentes/MarcaFinan.tsx`; ícones de traço 1,75 px em `componentes/Icones.tsx`.
+- React 18 + Vite; em dev o proxy manda `/api` para a API. Sessão só no cookie `httpOnly`; o CSRF fica em memória (`web/src/api.ts`) e o modo de ocultar valores fica só em memória (`web/src/privacidade.tsx`). Nada de armazenamento no navegador nem `VITE_`.
+- Telas: login, convite, redefinição de senha, painel (página inicial enxuta), análises (`/analises` com os gráficos), lançamentos (com atalhos para despesas e receitas), categorias, contas, contatos, inativos, pessoas (vinculados), log e titulares (admin). Sidebar desktop agrupada em **Principal** e **Configurações**; barra superior com busca rápida (`Ctrl K`); mobile-first com 5 atalhos na barra inferior e demais seções no menu "Mais seções".
+- Visual (decisões 30 e 38): tema escuro índigo com tokens no topo de `web/src/estilo.css`. Marca em `componentes/MarcaFinan.tsx`; ícones de traço 1,75 px em `componentes/Icones.tsx`.
 - Playwright em `e2e/` (fora de `web/`). Credenciais de teste só no setup Node.
 
 ### Painel (api/src/painel)
 
-- `GET /painel?mes=AAAA-MM` (padrão: mês atual em São Paulo). Somente leitura: não grava nada e não gera log. Exige `ver` em lançamentos.
-- Conta só lançamento **ativo e realizado**. Previstos aparecem à parte (`previstosDoMes`, `atrasados`: previsto com data anterior a hoje). Tudo filtra por `titular_id` e vem em centavos.
-- Devolve o mês e o anterior, a série dos últimos 6 meses, despesas e receitas por categoria-raiz (mês e anterior), despesas fixas × variáveis (`despesasPorNatureza`, sem nomes de categoria), saldo por conta e movimento do mês por conta (`movimentoPorConta`).
+- `GET /painel?mes=AAAA-MM&contaId=` (`mes` padrão: mês atual em São Paulo; `contaId` opcional). Somente leitura: não grava nada e não gera log. Exige `ver` em lançamentos; filtrar por `contaId` também exige `ver` em contas (conta inativa ou de outro titular devolve `404`).
+- Conta só lançamento **ativo e realizado**. Previstos aparecem à parte (`previstosDoMes` e `atrasados`, ambos com totais e contagens separadas em `quantidadeReceitas` e `quantidadeDespesas`). Tudo filtra por `titular_id` e vem em centavos.
+- Devolve o mês e o anterior, `contaId` selecionado (`null` na visão consolidada), a série dos últimos 6 meses, despesas e receitas por categoria-raiz (mês e anterior), despesas fixas × variáveis (`despesasPorNatureza`, sem nomes de categoria), saldo por conta (sempre todas as contas ativas do titular) e movimento do mês por conta (`movimentoPorConta`).
 - `despesasPorCategoria`, `receitasPorCategoria`, `contas` e `movimentoPorConta` vêm `null` se o usuário não tem `ver` em categorias/contas; nunca vêm com dados parciais.
-- Os avisos ("o que pede decisão") são derivados no front, em `web/src/painel-alertas.ts` (com teste), só comparando o que a API devolveu: conta no negativo, saldo que não cobre os previstos, despesas acima das receitas, previstos atrasados e categoria que subiu 20% e R$ 50 ou mais. O painel mostra os 4 mais graves.
-- Leituras derivadas no front, em `web/src/painel-insights.ts` (com teste): fôlego do saldo (saldo ÷ gasto médio diário; mês corrente usa os dias decorridos) e a frase de destaque das categorias.
+- Os avisos ("Pontos de atenção") são derivados no front, em `web/src/painel-alertas.ts` (com teste), só comparando o que a API devolveu: conta no negativo, saldo que não cobre os previstos, despesas acima das receitas, despesas e receitas previstas atrasadas e categoria que subiu 20% e R$ 50 ou mais. O painel mostra os 4 mais graves.
+- Leituras derivadas no front, em `web/src/painel-insights.ts` (com teste): fôlego do saldo (saldo ÷ gasto médio diário; respeita `contaId` quando filtrado) e a frase de destaque das categorias, exibidos na tela `/analises`.
 - A rota está no catálogo de `isolamento/isolamento.test.ts`; testes próprios em `painel/painel.test.ts`.
 
 ### Autenticação (api/src/auth)
@@ -153,7 +153,7 @@ Pessoas físicas (`pf`) ou jurídicas (`pj`) com quem o titular movimenta dinhei
 
 Receita ou despesa, só em categoria folha (sem subcategorias ativas; a API recusa e o banco também, via gatilho). Dinheiro em centavos (inteiro). Data no calendário (`AAAA-MM-DD`, sem hora). Transferência, recorrência, parcelas e previsão pela média ficam para a Fase 3.
 
-- `GET /lancamentos`: inativos ocultos por padrão (`incluirInativos=true`). Filtros: `categoriaId`, `contaId`, `tipo`, `status`, `dataDesde`, `dataAte`. Paginação `limite` (1–100, padrão 50) e `pagina`. Ordem: data mais recente primeiro.
+- `GET /lancamentos`: inativos ocultos por padrão (`incluirInativos=true`). Filtros: `categoriaId`, `contaId`, `contatoId`, `tipo`, `status`, `dataDesde`, `dataAte`, `busca` (descrição ou observação, com escape de curingas LIKE). Paginação `limite` (1–100, padrão 50) e `pagina`. Ordem: data mais recente primeiro.
 - `POST /lancamentos` `{ categoriaId, contaId, valor, data, descricao, observacao?, tipo?, natureza?, status? }`: herda tipo e natureza da categoria; `status` padrão `realizado`. `tipo` informado tem de bater com o da categoria. Criar exige `cadastrar` em lançamentos **e** `ver` em categorias e contas (`podeLancar`). Categoria ou conta inativa: 409.
 - `PATCH /lancamentos/:id` `{ categoriaId?, contaId?, valor?, data?, descricao?, observacao?, natureza?, status? }` (`.strict()`). Sem mudança real, 200 e nada no log. Inativo não se altera. Editar realizado de mês passado é permitido (e vai para o log). Ao passar de `previsto` para `realizado`, o valor previsto original fica no registro (`valor_previsto_original`) e no log.
 - `POST /lancamentos/:id/inativar` e `/reativar` `{ senha }`: permissão `excluir` + senha. Reativar exige categoria e conta ativas; senão 409 com o motivo.

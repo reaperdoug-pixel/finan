@@ -1,31 +1,69 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { PrivacidadeProvider, usePrivacidade } from "../privacidade";
 import { rotaInicial } from "../rotas";
 import { useMe, useSessao } from "../sessao";
+import { BuscaRapida } from "./BuscaRapida";
 import { Icone, type NomeIcone } from "./Icones";
-import { MarcaFinan } from "./MarcaFinan";
+import { MarcaFinan, NomeFinan } from "./MarcaFinan";
 import { TrocarSenha } from "./TrocarSenha";
 
+interface ItemMenu {
+  to: string;
+  nome: string;
+  icone: NomeIcone;
+}
+
+function itemAtivo(to: string, pathname: string, search: string): boolean {
+  const [rota, qs] = to.split("?");
+  if (pathname !== rota) return false;
+  if (rota !== "/lancamentos") return true;
+  const tipoAtual = new URLSearchParams(search).get("tipo");
+  const tipoItem = qs ? new URLSearchParams(qs).get("tipo") : null;
+  if (tipoItem) return tipoAtual === tipoItem;
+  return tipoAtual !== "despesa" && tipoAtual !== "receita";
+}
+
+function nomeCurto(email: string): string {
+  const local = email.split("@")[0] ?? email;
+  const primeiro = local.split(/[._-]/)[0] || local;
+  return primeiro.charAt(0).toUpperCase() + primeiro.slice(1);
+}
+
 export function Layout() {
+  return (
+    <PrivacidadeProvider>
+      <LayoutConteudo />
+    </PrivacidadeProvider>
+  );
+}
+
+function LayoutConteudo() {
   const { usuario, permissoes } = useMe();
   const { sair } = useSessao();
+  const { oculto, alternar: alternarPrivacidade } = usePrivacidade();
   const nav = useNavigate();
   const loc = useLocation();
   const [trocando, setTrocando] = useState(false);
   const [menuAberto, setMenuAberto] = useState(false);
+  const [buscaAberta, setBuscaAberta] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
 
   useEffect(() => {
     setMenuAberto(false);
-  }, [loc.pathname]);
+  }, [loc.pathname, loc.search]);
 
   useEffect(() => {
-    if (!menuAberto) return;
-    const tecla = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuAberto(false);
+    const aoTeclar = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setBuscaAberta((v) => !v);
+      } else if (e.key === "Escape" && menuAberto) {
+        setMenuAberto(false);
+      }
     };
-    document.addEventListener("keydown", tecla);
-    return () => document.removeEventListener("keydown", tecla);
+    document.addEventListener("keydown", aoTeclar);
+    return () => document.removeEventListener("keydown", aoTeclar);
   }, [menuAberto]);
 
   useEffect(() => {
@@ -40,51 +78,131 @@ export function Layout() {
   }
 
   const inicio = rotaInicial(permissoes, usuario.papel);
-  const itens: Array<{ to: string; nome: string; icone: NomeIcone }> = [];
+
+  // Desktop: sidebar dividida em Principal e Configurações, sempre respeitando permissões.
+  const principalDesktop: ItemMenu[] = [];
   if (permissoes.lancamentos.ver) {
-    itens.push({ to: "/painel", nome: "Painel", icone: "painel" });
-    itens.push({ to: "/lancamentos", nome: "Lançamentos", icone: "lancamentos" });
-  }
-  if (permissoes.categorias.ver) {
-    itens.push({ to: "/categorias", nome: "Categorias", icone: "categorias" });
+    principalDesktop.push({ to: "/painel", nome: "Painel", icone: "painel" });
   }
   if (permissoes.contas.ver) {
-    itens.push({ to: "/contas", nome: "Contas", icone: "contas" });
+    principalDesktop.push({ to: "/contas", nome: "Contas", icone: "contas" });
   }
-  itens.push({ to: "/inativos", nome: "Inativos", icone: "inativos" });
+  if (permissoes.lancamentos.ver) {
+    principalDesktop.push(
+      { to: "/lancamentos", nome: "Lançamentos", icone: "lancamentos" },
+      { to: "/lancamentos?tipo=despesa", nome: "Despesas", icone: "despesa" },
+      { to: "/lancamentos?tipo=receita", nome: "Receitas", icone: "receita" },
+    );
+  }
   if (permissoes.contatos.ver) {
-    itens.push({ to: "/contatos", nome: "Contatos", icone: "contatos" });
+    principalDesktop.push({ to: "/contatos", nome: "Contatos", icone: "contatos" });
   }
-  if (usuario.papel !== "vinculado") {
-    itens.push({ to: "/pessoas", nome: "Pessoas", icone: "pessoas" });
-  }
-  if (permissoes.log.ver) itens.push({ to: "/log", nome: "Log", icone: "log" });
-  if (usuario.papel === "admin") {
-    itens.push({ to: "/titulares", nome: "Titulares", icone: "titulares" });
+  if (permissoes.lancamentos.ver) {
+    principalDesktop.push({ to: "/analises", nome: "Análises", icone: "analises" });
   }
 
-  // Na sidebar desktop, Contatos aparece logo após Contas; no celular fica no menu "Mais"
-  // para manter os 5 atalhos diretos na barra inferior.
-  const itensDesktop = permissoes.contatos.ver
-    ? [
-        ...itens.filter((i) => i.to !== "/contatos" && i.to !== "/inativos" && i.to !== "/pessoas" && i.to !== "/log" && i.to !== "/titulares"),
-        ...itens.filter((i) => i.to === "/contatos"),
-        ...itens.filter((i) => i.to === "/inativos" || i.to === "/pessoas" || i.to === "/log" || i.to === "/titulares"),
-      ]
-    : itens;
-  const extrasMobile = itens.slice(5);
+  const configDesktop: ItemMenu[] = [];
+  if (permissoes.categorias.ver) {
+    configDesktop.push({ to: "/categorias", nome: "Categorias", icone: "categorias" });
+  }
+  configDesktop.push({ to: "/inativos", nome: "Inativos", icone: "inativos" });
+  if (usuario.papel !== "vinculado") {
+    configDesktop.push({ to: "/pessoas", nome: "Pessoas", icone: "pessoas" });
+  }
+  if (permissoes.log.ver) {
+    configDesktop.push({ to: "/log", nome: "Log", icone: "log" });
+  }
+  if (usuario.papel === "admin") {
+    configDesktop.push({ to: "/titulares", nome: "Titulares", icone: "titulares" });
+  }
+
+  // Celular: barra inferior preserva os 5 atalhos diretos; demais seções vão para "Mais seções".
+  const itensBaseMobile: ItemMenu[] = [];
+  if (permissoes.lancamentos.ver) {
+    itensBaseMobile.push({ to: "/painel", nome: "Painel", icone: "painel" });
+    itensBaseMobile.push({ to: "/lancamentos", nome: "Lançamentos", icone: "lancamentos" });
+  }
+  if (permissoes.categorias.ver) {
+    itensBaseMobile.push({ to: "/categorias", nome: "Categorias", icone: "categorias" });
+  }
+  if (permissoes.contas.ver) {
+    itensBaseMobile.push({ to: "/contas", nome: "Contas", icone: "contas" });
+  }
+  itensBaseMobile.push({ to: "/inativos", nome: "Inativos", icone: "inativos" });
+  if (permissoes.lancamentos.ver) {
+    itensBaseMobile.push(
+      { to: "/analises", nome: "Análises", icone: "analises" },
+      { to: "/lancamentos?tipo=despesa", nome: "Despesas", icone: "despesa" },
+      { to: "/lancamentos?tipo=receita", nome: "Receitas", icone: "receita" },
+    );
+  }
+  if (permissoes.contatos.ver) {
+    itensBaseMobile.push({ to: "/contatos", nome: "Contatos", icone: "contatos" });
+  }
+  if (usuario.papel !== "vinculado") {
+    itensBaseMobile.push({ to: "/pessoas", nome: "Pessoas", icone: "pessoas" });
+  }
+  if (permissoes.log.ver) itensBaseMobile.push({ to: "/log", nome: "Log", icone: "log" });
+  if (usuario.papel === "admin") {
+    itensBaseMobile.push({ to: "/titulares", nome: "Titulares", icone: "titulares" });
+  }
+
+  const barraMobile = itensBaseMobile.slice(0, 5);
+  const extrasMobile = itensBaseMobile.slice(5);
 
   return (
     <div className="app">
       <header className="cabeca">
-        <p className="marca">
+        <p className="marca cabeca-marca">
           <NavLink to={inicio}>
-            <MarcaFinan />
-            <span className="marca-nome">finan</span>
+            <MarcaFinan tamanho={30} />
+            <NomeFinan altura={15} />
           </NavLink>
         </p>
+
+        <button
+          type="button"
+          className="cabeca-busca"
+          aria-label="Buscar (Ctrl K)"
+          onClick={() => setBuscaAberta(true)}
+        >
+          <Icone nome="buscar" />
+          <span className="cabeca-busca-txt">Buscar…</span>
+          <kbd className="cabeca-kbd">Ctrl K</kbd>
+        </button>
+
         <div className="quem">
-          <span>{usuario.email}</span>
+          <NavLink
+            to={inicio}
+            className="cabeca-ico cabeca-desktop-ico"
+            aria-label="Início"
+            title="Ir para o início"
+          >
+            <Icone nome="casa" />
+          </NavLink>
+          <button
+            type="button"
+            className="cabeca-ico cabeca-busca-mob"
+            aria-label="Buscar"
+            onClick={() => setBuscaAberta(true)}
+          >
+            <Icone nome="buscar" />
+          </button>
+          <button
+            type="button"
+            className="cabeca-ico"
+            aria-label={oculto ? "Mostrar saldos" : "Ocultar saldos"}
+            title={oculto ? "Mostrar saldos" : "Ocultar saldos"}
+            onClick={alternarPrivacidade}
+          >
+            <Icone nome={oculto ? "olho-fechado" : "olho"} />
+          </button>
+          <span className="cabeca-ola" title={usuario.email}>
+            <span className="nav-avatar cabeca-avatar" aria-hidden="true">
+              {usuario.email.charAt(0).toUpperCase()}
+            </span>
+            <span className="cabeca-ola-txt">Olá, {nomeCurto(usuario.email)}</span>
+          </span>
           {extrasMobile.length > 0 ? (
             <button
               type="button"
@@ -104,6 +222,7 @@ export function Layout() {
           </button>
         </div>
       </header>
+
       {menuAberto && extrasMobile.length > 0 ? (
         <div className="menu-mobile-fundo" onClick={() => setMenuAberto(false)}>
           <nav
@@ -115,33 +234,65 @@ export function Layout() {
               <NavLink
                 key={item.to}
                 to={item.to}
-                className={({ isActive }) => (isActive ? "ativo" : undefined)}
+                data-nav={item.icone}
+                className={itemAtivo(item.to, loc.pathname, loc.search) ? "ativo" : undefined}
               >
-                <Icone nome={item.icone} />
-                {item.nome}
+                <span className="nav-ico" aria-hidden="true">
+                  <Icone nome={item.icone} />
+                </span>
+                <span className="nav-rotulo">{item.nome}</span>
               </NavLink>
             ))}
           </nav>
         </div>
       ) : null}
+
       <nav className="nav-lado" aria-label="Seções">
         <p className="marca">
           <NavLink to={inicio}>
-            <MarcaFinan />
-            <span className="marca-nome">finan</span>
+            <MarcaFinan tamanho={36} />
+            <NomeFinan altura={18} />
           </NavLink>
         </p>
-        <p className="nav-grupo">Navegação</p>
-        {itensDesktop.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            className={({ isActive }) => (isActive ? "ativo" : undefined)}
-          >
-            <Icone nome={item.icone} />
-            {item.nome}
-          </NavLink>
-        ))}
+
+        {principalDesktop.length > 0 ? (
+          <>
+            <p className="nav-grupo">Principal</p>
+            {principalDesktop.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                data-nav={item.icone}
+                className={itemAtivo(item.to, loc.pathname, loc.search) ? "ativo" : undefined}
+              >
+                <span className="nav-ico" aria-hidden="true">
+                  <Icone nome={item.icone} />
+                </span>
+                <span className="nav-rotulo">{item.nome}</span>
+              </NavLink>
+            ))}
+          </>
+        ) : null}
+
+        {configDesktop.length > 0 ? (
+          <>
+            <p className="nav-grupo">Configurações</p>
+            {configDesktop.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                data-nav={item.icone}
+                className={itemAtivo(item.to, loc.pathname, loc.search) ? "ativo" : undefined}
+              >
+                <span className="nav-ico" aria-hidden="true">
+                  <Icone nome={item.icone} />
+                </span>
+                <span className="nav-rotulo">{item.nome}</span>
+              </NavLink>
+            ))}
+          </>
+        ) : null}
+
         <div className="nav-usuario">
           <span className="nav-avatar" aria-hidden="true">
             {usuario.email.charAt(0).toUpperCase()}
@@ -159,9 +310,13 @@ export function Layout() {
           </span>
         </div>
       </nav>
+
       <main className="folha">
         <Outlet />
       </main>
+
+      <BuscaRapida aberto={buscaAberta} aoFechar={() => setBuscaAberta(false)} />
+
       {trocando ? (
         <TrocarSenha
           aoFechar={() => setTrocando(false)}
@@ -176,12 +331,14 @@ export function Layout() {
           {aviso}
         </p>
       ) : null}
+
       <nav className="nav-baixo" aria-label="Seções">
-        {itens.slice(0, 5).map((item) => (
+        {barraMobile.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
-            className={({ isActive }) => (isActive ? "ativo" : undefined)}
+            data-nav={item.icone}
+            className={itemAtivo(item.to, loc.pathname, loc.search) ? "ativo" : undefined}
           >
             <Icone nome={item.icone} />
             {item.nome}

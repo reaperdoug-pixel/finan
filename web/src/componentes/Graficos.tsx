@@ -2,6 +2,7 @@ import { formatBRL } from "@finan/shared";
 import { useId, useState } from "react";
 import { formatarMes } from "../formato";
 import { mesPorExtenso, variacao } from "../painel-alertas";
+import { mascararValor, usePrivacidade } from "../privacidade";
 import type { GastoPorCategoria, MovimentoDaConta, Painel as DadosPainel } from "../tipos";
 
 /** Formata centavos de forma compacta para o eixo Y (ex.: "R$ 4,5k", "R$ 800"). */
@@ -66,6 +67,7 @@ export function Delta({
  */
 export function GraficoSerieMensal({ p }: { p: DadosPainel }) {
   const idBase = useId();
+  const { oculto } = usePrivacidade();
   const [ativoIdx, setAtivoIdx] = useState<number | null>(null);
   const serie = p.serie;
   const maxBruto = Math.max(0, ...serie.flatMap((m) => [m.receitas, m.despesas]));
@@ -125,17 +127,17 @@ export function GraficoSerieMensal({ p }: { p: DadosPainel }) {
           <span className="graf-detalhe-mes">{formatarMes(itemFocado.mes)}</span>
           <span className="graf-detalhe-par">
             <small>Receitas</small>
-            <strong className="receita">{formatBRL(itemFocado.receitas)}</strong>
+            <strong className="receita">{mascararValor(formatBRL(itemFocado.receitas), oculto)}</strong>
           </span>
           <span className="graf-detalhe-par">
             <small>Despesas</small>
-            <strong className="despesa">{formatBRL(itemFocado.despesas)}</strong>
+            <strong className="despesa">{mascararValor(formatBRL(itemFocado.despesas), oculto)}</strong>
           </span>
           <span className="graf-detalhe-par">
             <small>Resultado</small>
             <strong className={itemFocado.receitas >= itemFocado.despesas ? "receita" : "despesa"}>
-              {itemFocado.receitas < itemFocado.despesas ? "−" : "+"}
-              {formatBRL(Math.abs(itemFocado.receitas - itemFocado.despesas))}
+              {!oculto ? (itemFocado.receitas < itemFocado.despesas ? "−" : "+") : ""}
+              {mascararValor(formatBRL(Math.abs(itemFocado.receitas - itemFocado.despesas)), oculto)}
             </strong>
           </span>
         </div>
@@ -171,7 +173,7 @@ export function GraficoSerieMensal({ p }: { p: DadosPainel }) {
                   className={g === 0 ? "graf-eixo" : "graf-grade"}
                 />
                 <text x={padEsq - 8} y={y + 4} textAnchor="end" className="graf-eixo-txt">
-                  {eixoCompacto(Math.round(topo * g))}
+                  {oculto ? "••" : eixoCompacto(Math.round(topo * g))}
                 </text>
               </g>
             );
@@ -193,7 +195,11 @@ export function GraficoSerieMensal({ p }: { p: DadosPainel }) {
                 className={`graf-col${destacado ? " ativo" : ""}${ehAtual ? " atual" : ""}`}
                 tabIndex={0}
                 role="button"
-                aria-label={`${formatarMes(m.mes)}: receitas ${formatBRL(m.receitas)}, despesas ${formatBRL(m.despesas)}`}
+                aria-label={
+                  oculto
+                    ? formatarMes(m.mes)
+                    : `${formatarMes(m.mes)}: receitas ${formatBRL(m.receitas)}, despesas ${formatBRL(m.despesas)}`
+                }
                 onMouseEnter={() => setAtivoIdx(i)}
                 onFocus={() => setAtivoIdx(i)}
                 onClick={() => setAtivoIdx(i)}
@@ -237,8 +243,9 @@ export function GraficoSerieMensal({ p }: { p: DadosPainel }) {
                   textAnchor="middle"
                   className={`graf-saldo-txt ${saldo >= 0 ? "r" : "d"}`}
                 >
-                  {saldo >= 0 ? "+" : "−"}
-                  {Math.round(Math.abs(saldo) / 100).toLocaleString("pt-BR")}
+                  {oculto
+                    ? "••"
+                    : `${saldo >= 0 ? "+" : "−"}${Math.round(Math.abs(saldo) / 100).toLocaleString("pt-BR")}`}
                 </text>
               </g>
             );
@@ -246,7 +253,7 @@ export function GraficoSerieMensal({ p }: { p: DadosPainel }) {
 
           {maxBruto > 0 ? (
             <g className="graf-linha-grupo" aria-hidden="true">
-              <path d={dLinha} className="graf-linha-saldo" />
+              <path d={dLinha} className="graf-linha-saldo" pathLength={1} />
               {pontosLinha.map((pt, i) => {
                 const destacado = ativoIdx === i || (ativoIdx === null && serie[i]?.mes === p.mes);
                 return (
@@ -278,9 +285,9 @@ export function GraficoSerieMensal({ p }: { p: DadosPainel }) {
           {serie.map((m) => (
             <tr key={m.mes}>
               <td>{formatarMes(m.mes)}</td>
-              <td>{formatBRL(m.receitas)}</td>
-              <td>{formatBRL(m.despesas)}</td>
-              <td>{formatBRL(m.receitas - m.despesas)}</td>
+              <td>{mascararValor(formatBRL(m.receitas), oculto)}</td>
+              <td>{mascararValor(formatBRL(m.despesas), oculto)}</td>
+              <td>{mascararValor(formatBRL(m.receitas - m.despesas), oculto)}</td>
             </tr>
           ))}
         </tbody>
@@ -294,6 +301,7 @@ export function GraficoSerieMensal({ p }: { p: DadosPainel }) {
  * traço nítido com extremidades arredondadas, 2 cores distintas e foco interativo no centro.
  */
 export function GraficoRoscaNatureza({ p }: { p: DadosPainel }) {
+  const { oculto } = usePrivacidade();
   const [foco, setFoco] = useState<"fixa" | "variavel" | null>(null);
   const n = p.despesasPorNatureza;
   const total = n.fixa + n.variavel;
@@ -306,8 +314,10 @@ export function GraficoRoscaNatureza({ p }: { p: DadosPainel }) {
   const compFixa = Math.max(0, (pctFixa / 100) * circ - gap);
   const compVar = Math.max(0, (pctVar / 100) * circ - gap);
 
-  const centroValor =
-    foco === "fixa" ? formatBRL(n.fixa) : foco === "variavel" ? formatBRL(n.variavel) : formatBRL(total);
+  const centroValor = mascararValor(
+    foco === "fixa" ? formatBRL(n.fixa) : foco === "variavel" ? formatBRL(n.variavel) : formatBRL(total),
+    oculto,
+  );
   const centroRotulo =
     foco === "fixa"
       ? `fixas · ${Math.round(pctFixa)}%`
@@ -388,7 +398,7 @@ export function GraficoRoscaNatureza({ p }: { p: DadosPainel }) {
                   </span>
                 </div>
                 <div className="pn-sub">
-                  <span className="pn-valor">{formatBRL(l.valor)}</span>
+                  <span className="pn-valor">{mascararValor(formatBRL(l.valor), oculto)}</span>
                   <Delta atual={l.valor} anterior={l.anterior} subirEhBom={false} />
                 </div>
               </li>
@@ -437,6 +447,7 @@ export function GraficoCategorias({
   destaque: string | null;
   acaoCabecalho: React.ReactNode;
 }) {
+  const { oculto } = usePrivacidade();
   const [hoverId, setHoverId] = useState<string | null>(null);
   const todas = itens.filter((c) => c.valor > 0);
   const total = todas.reduce((s, c) => s + c.valor, 0);
@@ -511,7 +522,7 @@ export function GraficoCategorias({
                       <i className="cat-dot" style={{ background: cor }} aria-hidden="true" />
                       {c.nome}
                     </span>
-                    <span className="pn-valor">{formatBRL(c.valor)}</span>
+                    <span className="pn-valor">{mascararValor(formatBRL(c.valor), oculto)}</span>
                   </div>
                   <div className="pn-trilho" aria-hidden="true">
                     <i style={{ width: `${(c.valor / maximo) * 100}%`, background: cor }} />
@@ -539,7 +550,7 @@ export function GraficoCategorias({
                     />
                     Outras categorias
                   </span>
-                  <span className="pn-valor">{formatBRL(resto)}</span>
+                  <span className="pn-valor">{mascararValor(formatBRL(resto), oculto)}</span>
                 </div>
               </li>
             ) : null}
@@ -553,6 +564,7 @@ export function GraficoCategorias({
 
 /** Movimento por conta com saldo líquido do mês ao lado do nome da conta. */
 export function GraficoMovimentoContas({ p }: { p: DadosPainel }) {
+  const { oculto } = usePrivacidade();
   const itens: MovimentoDaConta[] = p.movimentoPorConta ?? [];
   const maximo = Math.max(1, ...itens.flatMap((c) => [c.receitas, c.despesas]));
   return (
@@ -577,8 +589,8 @@ export function GraficoMovimentoContas({ p }: { p: DadosPainel }) {
                 <div className="pn-linha">
                   <strong>{c.nome}</strong>
                   <span className={`pn-delta ${liquido >= 0 ? "bom" : "ruim"}`}>
-                    {liquido >= 0 ? "+" : "−"}
-                    {formatBRL(Math.abs(liquido))}
+                    {!oculto ? (liquido >= 0 ? "+" : "−") : ""}
+                    {mascararValor(formatBRL(Math.abs(liquido)), oculto)}
                   </span>
                 </div>
                 {(
@@ -592,7 +604,7 @@ export function GraficoMovimentoContas({ p }: { p: DadosPainel }) {
                     <div className="pn-trilho" aria-hidden="true">
                       <i className={cls} style={{ width: `${(valor / maximo) * 100}%` }} />
                     </div>
-                    <span className="pn-valor">{formatBRL(valor)}</span>
+                    <span className="pn-valor">{mascararValor(formatBRL(valor), oculto)}</span>
                   </div>
                 ))}
               </li>

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, ApiErro } from "../api";
-import { MarcaFinan } from "../componentes/MarcaFinan";
+import { MarcaFinan, NomeFinan } from "../componentes/MarcaFinan";
 
 export function Convite() {
   const { token = "" } = useParams();
@@ -31,8 +31,8 @@ export function Convite() {
     <div className="login">
       <form className="caixa" onSubmit={(e) => void enviar(e)}>
         <h1 className="marca">
-          <MarcaFinan />
-            <span className="marca-nome">finan</span>
+          <MarcaFinan tamanho={46} />
+          <NomeFinan altura={22} />
         </h1>
         <h2>Convite</h2>
         {ok ? (
@@ -96,8 +96,8 @@ export function Redefinicao() {
     <div className="login">
       <form className="caixa" onSubmit={(e) => void enviar(e)}>
         <h1 className="marca">
-          <MarcaFinan />
-            <span className="marca-nome">finan</span>
+          <MarcaFinan tamanho={46} />
+          <NomeFinan altura={22} />
         </h1>
         <h2>Nova senha</h2>
         {ok ? (

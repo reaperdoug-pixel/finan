@@ -7,11 +7,24 @@ function base(sobre: Partial<Painel> = {}): Painel {
     mes: "2026-11",
     mesAnterior: "2026-10",
     hoje: "2026-11-13",
+    contaId: null,
     atual: { mes: "2026-11", receitas: 500000, despesas: 200000 },
     anterior: { mes: "2026-10", receitas: 500000, despesas: 210000 },
     serie: [],
-    previstosDoMes: { quantidade: 0, receitas: 0, despesas: 0 },
-    atrasados: { quantidade: 0, receitas: 0, despesas: 0 },
+    previstosDoMes: {
+      quantidade: 0,
+      quantidadeReceitas: 0,
+      quantidadeDespesas: 0,
+      receitas: 0,
+      despesas: 0,
+    },
+    atrasados: {
+      quantidade: 0,
+      quantidadeReceitas: 0,
+      quantidadeDespesas: 0,
+      receitas: 0,
+      despesas: 0,
+    },
     despesasPorCategoria: [],
     receitasPorCategoria: [],
     despesasPorNatureza: { fixa: 0, variavel: 0, fixaAnterior: 0, variavelAnterior: 0 },
@@ -57,7 +70,13 @@ describe("gerarAlertas", () => {
     const a = gerarAlertas(
       base({
         contas: { total: 10000, itens: [{ id: "a", nome: "Conta", tipo: "banco", saldo: 10000 }] },
-        previstosDoMes: { quantidade: 2, receitas: 0, despesas: 60000 },
+        previstosDoMes: {
+          quantidade: 2,
+          quantidadeReceitas: 0,
+          quantidadeDespesas: 2,
+          receitas: 0,
+          despesas: 60000,
+        },
       }),
     );
     expect(a.map((x) => x.id)).toContain("saldo-nao-cobre-previstos");
@@ -68,7 +87,13 @@ describe("gerarAlertas", () => {
     const a = gerarAlertas(
       base({
         contas: { total: 10000, itens: [{ id: "a", nome: "Conta", tipo: "banco", saldo: 10000 }] },
-        previstosDoMes: { quantidade: 2, receitas: 60000, despesas: 60000 },
+        previstosDoMes: {
+          quantidade: 2,
+          quantidadeReceitas: 1,
+          quantidadeDespesas: 1,
+          receitas: 60000,
+          despesas: 60000,
+        },
       }),
     );
     expect(a).toEqual([]);
@@ -85,12 +110,62 @@ describe("gerarAlertas", () => {
     expect(semReceita[0]).toMatchObject({ id: "despesas-acima-das-receitas", nivel: "atencao" });
   });
 
-  it("previstos atrasados pedem atenção, no singular e no plural", () => {
-    const um = gerarAlertas(base({ atrasados: { quantidade: 1, receitas: 0, despesas: 100 } }));
-    expect(um[0]!.titulo).toBe("1 lançamento previsto atrasou");
-    expect(um[0]!.para).toBe("/lancamentos?status=previsto&periodo=todos");
-    const tres = gerarAlertas(base({ atrasados: { quantidade: 3, receitas: 0, despesas: 100 } }));
-    expect(tres[0]!.titulo).toBe("3 lançamentos previstos atrasaram");
+  it("previstos atrasados pedem atenção separados entre despesas e receitas", () => {
+    const um = gerarAlertas(
+      base({
+        atrasados: {
+          quantidade: 1,
+          quantidadeReceitas: 0,
+          quantidadeDespesas: 1,
+          receitas: 0,
+          despesas: 10000,
+        },
+      }),
+    );
+    expect(um[0]!.titulo).toBe("1 despesa prevista atrasada");
+    expect(um[0]!.detalhe).toContain("100,00");
+    expect(um[0]!.para).toBe("/lancamentos?status=previsto&tipo=despesa&periodo=todos");
+
+    const ambos = gerarAlertas(
+      base({
+        atrasados: {
+          quantidade: 5,
+          quantidadeReceitas: 2,
+          quantidadeDespesas: 3,
+          receitas: 32000,
+          despesas: 45000,
+        },
+      }),
+    );
+    expect(ambos.map((x) => x.titulo)).toEqual([
+      "3 despesas previstas atrasadas",
+      "2 receitas previstas em atraso",
+    ]);
+    expect(ambos[1]!.para).toBe("/lancamentos?status=previsto&tipo=receita&periodo=todos");
+  });
+
+  it("com contaId selecionado, avalia saldo negativo, cobertura e links só daquela conta", () => {
+    const a = gerarAlertas(
+      base({
+        contaId: "c1",
+        contas: {
+          total: 20000,
+          itens: [
+            { id: "c1", nome: "Carteira", tipo: "carteira", saldo: 50000 },
+            { id: "c2", nome: "Banco", tipo: "banco", saldo: -30000 },
+          ],
+        },
+        atrasados: {
+          quantidade: 1,
+          quantidadeReceitas: 0,
+          quantidadeDespesas: 1,
+          receitas: 0,
+          despesas: 2500,
+        },
+      }),
+    );
+    expect(a.map((x) => x.id)).toEqual(["despesas-atrasadas"]);
+    expect(a[0]!.para).toBe("/lancamentos?status=previsto&tipo=despesa&periodo=todos&contaId=c1");
   });
 
   it("só avisa de categoria que subiu pelo menos 20% e R$ 50", () => {
@@ -130,7 +205,13 @@ describe("gerarAlertas", () => {
   it("ordena do mais grave para o menos grave", () => {
     const a = gerarAlertas(
       base({
-        atrasados: { quantidade: 2, receitas: 0, despesas: 100 },
+        atrasados: {
+          quantidade: 2,
+          quantidadeReceitas: 0,
+          quantidadeDespesas: 2,
+          receitas: 0,
+          despesas: 100,
+        },
         contas: {
           total: -100,
           itens: [{ id: "c", nome: "Carteira", tipo: "carteira", saldo: -100 }],

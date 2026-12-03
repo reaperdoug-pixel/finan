@@ -17,6 +17,7 @@ export function folhasDaArvore(nos: Categoria[]): Categoria[] {
 
 export function FormLancamento({
   inicial,
+  tipoPadrao,
   categorias,
   contas,
   contatos = [],
@@ -24,15 +25,19 @@ export function FormLancamento({
   aoSalvo,
 }: {
   inicial: Lancamento | null;
+  tipoPadrao?: "receita" | "despesa";
   categorias: Categoria[];
   contas: Conta[];
   contatos?: Contato[];
   aoCancelar: () => void;
   aoSalvo: () => Promise<void>;
 }) {
-  const catInicial = inicial?.categoriaId ?? categorias[0]?.id ?? "";
+  const categoriasFiltradas =
+    !inicial && tipoPadrao ? categorias.filter((c) => c.tipo === tipoPadrao) : categorias;
+  const listaCats = categoriasFiltradas.length > 0 ? categoriasFiltradas : categorias;
+  const catInicial = inicial?.categoriaId ?? listaCats[0]?.id ?? "";
   const naturezaInicial =
-    inicial?.natureza ?? categorias.find((c) => c.id === catInicial)?.natureza ?? "variavel";
+    inicial?.natureza ?? listaCats.find((c) => c.id === catInicial)?.natureza ?? "variavel";
 
   const [descricao, setDescricao] = useState(inicial?.descricao ?? "");
   const [valorTxt, setValorTxt] = useState(
@@ -87,9 +92,17 @@ export function FormLancamento({
     }
   }
 
+  const titulo = inicial
+    ? "Editar lançamento"
+    : tipoPadrao === "despesa"
+      ? "Nova despesa"
+      : tipoPadrao === "receita"
+        ? "Nova receita"
+        : "Novo lançamento";
+
   return (
     <Modal
-      titulo={inicial ? "Editar lançamento" : "Novo lançamento"}
+      titulo={titulo}
       icone={inicial ? "editar" : "mais"}
       dica="Os indicadores, o fôlego de caixa e os gráficos são recalculados em seguida."
       enviando={enviando}
@@ -128,7 +141,7 @@ export function FormLancamento({
             onChange={(e) => aoTrocarCategoria(e.target.value)}
             required
           >
-            {categorias.map((c) => (
+            {listaCats.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.nome} ({rotuloTipo(c.tipo)})
               </option>

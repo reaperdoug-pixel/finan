@@ -97,16 +97,25 @@ export interface MovimentoDaConta {
   despesas: number;
 }
 
+export interface ResumoPrevistos {
+  quantidade: number;
+  quantidadeReceitas: number;
+  quantidadeDespesas: number;
+  receitas: number;
+  despesas: number;
+}
+
 /** Resposta de GET /painel. Tudo em centavos; `null` = sem permissão para ver a seção. */
 export interface Painel {
   mes: string;
   mesAnterior: string;
   hoje: string;
+  contaId: string | null;
   atual: TotaisMes;
   anterior: TotaisMes;
   serie: TotaisMes[];
-  previstosDoMes: { quantidade: number; receitas: number; despesas: number };
-  atrasados: { quantidade: number; receitas: number; despesas: number };
+  previstosDoMes: ResumoPrevistos;
+  atrasados: ResumoPrevistos;
   despesasPorCategoria: GastoPorCategoria[] | null;
   receitasPorCategoria: GastoPorCategoria[] | null;
   despesasPorNatureza: {

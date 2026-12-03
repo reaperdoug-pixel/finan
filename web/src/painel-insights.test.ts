@@ -7,11 +7,24 @@ function base(sobre: Partial<Painel> = {}): Painel {
     mes: "2026-11",
     mesAnterior: "2026-10",
     hoje: "2026-11-13",
+    contaId: null,
     atual: { mes: "2026-11", receitas: 850000, despesas: 612000 },
     anterior: { mes: "2026-10", receitas: 820000, despesas: 540000 },
     serie: [],
-    previstosDoMes: { quantidade: 0, receitas: 0, despesas: 0 },
-    atrasados: { quantidade: 0, receitas: 0, despesas: 0 },
+    previstosDoMes: {
+      quantidade: 0,
+      quantidadeReceitas: 0,
+      quantidadeDespesas: 0,
+      receitas: 0,
+      despesas: 0,
+    },
+    atrasados: {
+      quantidade: 0,
+      quantidadeReceitas: 0,
+      quantidadeDespesas: 0,
+      receitas: 0,
+      despesas: 0,
+    },
     despesasPorCategoria: [],
     receitasPorCategoria: [],
     despesasPorNatureza: { fixa: 0, variavel: 0, fixaAnterior: 0, variavelAnterior: 0 },
@@ -49,6 +62,23 @@ describe("calcularFolego", () => {
   it("primeiro dia do mês não divide por zero", () => {
     const f = calcularFolego(base({ hoje: "2026-11-01" }));
     expect(f?.ritmoDiario).toBe(612000);
+  });
+
+  it("quando contaId está filtrado, usa apenas o saldo da conta selecionada", () => {
+    const f = calcularFolego(
+      base({
+        contaId: "c1",
+        contas: {
+          total: 1520000,
+          itens: [
+            { id: "c1", nome: "Carteira", tipo: "carteira", saldo: 200000 },
+            { id: "c2", nome: "Banco", tipo: "banco", saldo: 1320000 },
+          ],
+        },
+      }),
+    );
+    expect(f?.saldo).toBe(200000);
+    expect(f?.dias).toBe(4);
   });
 });
 

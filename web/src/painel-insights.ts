@@ -17,11 +17,14 @@ export interface Folego {
  */
 export function calcularFolego(p: Painel): Folego | null {
   if (!p.contas || p.atual.despesas <= 0) return null;
+  const saldo = p.contaId
+    ? p.contas.itens.find((c) => c.id === p.contaId)?.saldo
+    : p.contas.total;
+  if (saldo === undefined) return null;
   const [ano, mes] = p.mes.split("-").map(Number) as [number, number];
   const diasDoMes = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
   const decorridos = p.hoje.slice(0, 7) === p.mes ? Number(p.hoje.slice(8, 10)) : diasDoMes;
   const ritmo = p.atual.despesas / Math.max(1, decorridos);
-  const saldo = p.contas.total;
   return {
     dias: saldo <= 0 ? 0 : Math.floor(saldo / ritmo),
     saldo,

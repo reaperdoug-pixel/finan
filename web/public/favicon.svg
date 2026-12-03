@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Favicon do FINAN: mesma marca HUD do app (componentes/MarcaFinan.tsx), sem grade
+       e sem cantos de mira, que viram ruído em 16px. -->
+  <defs>
+    <linearGradient id="bg" x1="6" y1="4" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#141b3d" />
+      <stop offset="55%" stop-color="#090d20" />
+      <stop offset="100%" stop-color="#04060f" />
+    </linearGradient>
+    <radialGradient id="luz" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(34 30) scale(30)">
+      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="aro" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#67e8f9" stop-opacity="0.9" />
+      <stop offset="50%" stop-color="#818cf8" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#e879f9" stop-opacity="0.7" />
+    </linearGradient>
+    <linearGradient id="traco" x1="22" y1="49" x2="45" y2="16" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#818cf8" />
+      <stop offset="55%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#a5f3fc" />
+    </linearGradient>
+    <filter id="brilho" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="1.9" />
+    </filter>
+  </defs>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="16" fill="url(#bg)" />
+  <rect x="1.5" y="1.5" width="61" height="61" rx="16" fill="url(#luz)" />
+  <g filter="url(#brilho)" opacity="0.7">
+    <path d="M22 49V21L27 16H45" stroke="#38bdf8" stroke-width="5" stroke-linejoin="round" />
+    <path d="M22 35.5H30.5L38 30.5" stroke="#818cf8" stroke-width="5" stroke-linejoin="round" />
+    <circle cx="40.7" cy="28.7" r="3.6" fill="#34d399" />
+  </g>
+  <g stroke="url(#traco)" stroke-width="5" stroke-linejoin="round" stroke-linecap="square">
+    <path d="M22 49V21L27 16H45" />
+    <path d="M22 35.5H30.5L38 30.5" />
+  </g>
+  <circle cx="40.7" cy="28.7" r="3.1" fill="#ecfdf5" stroke="#34d399" stroke-width="1.6" />
+  <rect x="1.5" y="1.5" width="61" height="61" rx="16" stroke="url(#aro)" stroke-width="1.5" />
+</svg>

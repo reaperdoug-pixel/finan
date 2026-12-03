@@ -4,6 +4,7 @@ import { Layout } from "./componentes/Layout";
 import { rotaInicial } from "./rotas";
 import { useMe, useSessao } from "./sessao";
 import { Categorias } from "./telas/Categorias";
+import { Analises } from "./telas/Analises";
 import { Contas } from "./telas/Contas";
 import { Contatos } from "./telas/Contatos";
 import { Inativos } from "./telas/Inativos";
@@ -42,6 +43,7 @@ export function App() {
         <Route element={<Layout />}>
           <Route path="/" element={<Inicio />} />
           <Route path="/painel" element={<PainelGeral />} />
+          <Route path="/analises" element={<Analises />} />
           <Route path="/lancamentos" element={<Lancamentos />} />
           <Route path="/categorias" element={<Categorias />} />
           <Route path="/contas" element={<Contas />} />
