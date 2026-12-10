@@ -217,6 +217,8 @@ h2 {
   align-items: baseline;
 }
 .lista li:last-child { border-bottom: 0; }
+/* Acessos de um titular (tela Titulares): ocupa a linha inteira, abaixo do nome e das ações. */
+.lista li > .acessos-titular { grid-column: 1 / -1; margin-top: 8px; min-width: 0; }
 .lista li.dia-row {
   display: block;
   padding: 8px 16px;

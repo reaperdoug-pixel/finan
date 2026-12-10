@@ -48,6 +48,7 @@ const CATALOGO = [
   "GET /admin/titulares",
   "POST /admin/titulares/:id/inativar",
   "POST /admin/titulares/:id/reativar",
+  "PUT /admin/titulares/:id/limite",
   "POST /admin/convites/:id/revogar",
   "POST /admin/usuarios/:id/redefinicao",
   "GET /redefinicao/:token",
@@ -298,6 +299,20 @@ const casos: Caso[] = [
     corpo: () => ({ email: "x@y.com", nomeTitular: "Invadido" }),
     espera: 403,
     adminRota: true,
+  },
+  {
+    nome: "PUT /admin/titulares/A/limite",
+    metodo: "PUT",
+    url: (a) => `/admin/titulares/${a.titular.titularId}/limite`,
+    corpo: () => ({ limite: 999, senha: SENHA }),
+    espera: 403,
+    adminRota: true,
+    intacto: async (a) => {
+      const r = await env.owner.query(`SELECT limite_vinculados FROM titular WHERE id = $1`, [
+        a.titular.titularId,
+      ]);
+      expect(r.rows[0].limite_vinculados).not.toBe(999);
+    },
   },
   {
     nome: "POST /usuarios/convites no titular A",

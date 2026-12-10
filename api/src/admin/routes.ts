@@ -5,13 +5,23 @@ import { confirmarSenha } from "../auth/reautenticacao.js";
 import { exigirAdmin, type AuthConfig } from "../auth/routes.js";
 import { revogarConvite } from "../convites/servico.js";
 import { titular } from "../db/schema.js";
-import { inativarTitular, listarTitulares, reativarTitular, titularTemAdmin } from "./titulares.js";
+import {
+  definirLimiteVinculados,
+  inativarTitular,
+  listarTitulares,
+  reativarTitular,
+  titularTemAdmin,
+} from "./titulares.js";
 
 const paramsId = z.object({ id: z.uuid() });
 const consultaTitulares = z.object({
   busca: z.string().trim().min(1).max(80).optional(),
   limite: z.coerce.number().int().min(1).max(200).default(100),
   pagina: z.coerce.number().int().min(1).max(100_000).default(1),
+});
+const corpoLimite = z.object({
+  limite: z.number().int().min(0).max(1000),
+  senha: z.unknown(),
 });
 const senhaDoCorpo = (corpo: unknown): unknown => (corpo as { senha?: unknown } | null)?.senha;
 
@@ -90,6 +100,38 @@ export function rotasAdmin(app: FastifyInstance, cfg: AuthConfig): void {
     });
     if (!feito) return reply.code(409).send({ erro: "O titular já está ativo" });
     return { ativo: true };
+  });
+
+  // Decisão 40: quantos acessos (vinculados) o titular pode liberar. Só o admin, com senha.
+  app.put("/admin/titulares/:id/limite", async (req, reply) => {
+    if (!exigirAdmin(req, reply)) return;
+    const p = paramsId.safeParse(req.params);
+    if (!p.success) return reply.code(404).send({ erro: "Titular não encontrado" });
+    const corpo = corpoLimite.safeParse(req.body);
+    if (!corpo.success) {
+      return reply.code(400).send({ erro: "Limite inválido: use um número inteiro de 0 a 1000" });
+    }
+
+    const [alvo] = await db
+      .select({ id: titular.id })
+      .from(titular)
+      .where(eq(titular.id, p.data.id))
+      .limit(1);
+    if (!alvo) return reply.code(404).send({ erro: "Titular não encontrado" });
+    if (await titularTemAdmin(db, alvo.id)) {
+      return reply.code(400).send({ erro: "O titular do administrador não tem limite de acessos" });
+    }
+
+    if (!(await confirmarSenha(db, req, reply, senhaDoCorpo(req.body)))) return;
+
+    const feito = await definirLimiteVinculados(db, {
+      titularId: alvo.id,
+      limite: corpo.data.limite,
+      porUsuarioId: req.sessao.usuario.id,
+      ip: req.ip,
+    });
+    if (!feito) return reply.code(404).send({ erro: "Titular não encontrado" });
+    return { limite: corpo.data.limite };
   });
 
   // Convites de titular (e de qualquer vinculado) que ainda não foram usados.

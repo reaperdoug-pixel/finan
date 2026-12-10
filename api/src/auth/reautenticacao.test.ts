@@ -267,6 +267,26 @@ const casos: [string, () => Promise<Preparado>][] = [
     },
   ],
   [
+    "alterar limite de vinculados de um titular",
+    async () => {
+      const operador = await entrar(env, { papel: "admin" });
+      const alvo = await inserirUsuario(env, { papel: "titular", limiteVinculados: 2 });
+      return {
+        operador,
+        papelDoOperador: "admin",
+        metodo: "PUT",
+        url: `/admin/titulares/${alvo.titularId}/limite`,
+        corpo: (s) => comSenha(s, { limite: 5 }),
+        intacto: async () =>
+          (await contar(env, `SELECT 1 FROM titular WHERE id = $1 AND limite_vinculados = 2`, [
+            alvo.titularId,
+          ])) === 1,
+        acao: "titular.limite",
+        statusOk: 200,
+      };
+    },
+  ],
+  [
     "revogar convite (admin)",
     async () => {
       const operador = await entrar(env, { papel: "admin" });

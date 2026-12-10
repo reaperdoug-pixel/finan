@@ -17,7 +17,8 @@ Ações por módulo: `ver`, `cadastrar`, `alterar`, `excluir`.
 |------|:----:|:------:|:---------:|
 | Ver/cadastrar/alterar/inativar dados do próprio titular | sim | sim | conforme permissão do módulo |
 | Ver dados de outro titular | não* | não | não |
-| Criar usuário vinculado e definir permissões | sim | sim | não |
+| Criar usuário vinculado e definir permissões | sim | sim, até o limite de acessos do titular | não |
+| Definir o limite de acessos (vinculados) de um titular | sim | não | não |
 | Alterar permissões de um vinculado | sim | sim | não |
 | Convidar novo titular | sim | não | não |
 | Inativar/reativar usuário | sim | só os próprios vinculados | não |
@@ -33,6 +34,16 @@ Ações por módulo: `ver`, `cadastrar`, `alterar`, `excluir`.
 - Inativar e reativar qualquer registro exigem a senha de quem está logado.
 - Alterar permissões e criar vinculados também exigem senha.
 - Senha errada: operação recusada e tentativa registrada no log.
+
+## Limite de acessos por titular (decisão 40)
+
+- O admin define, com a senha, quantos acessos cada titular pode liberar (`PUT /admin/titulares/:id/limite`, 0 a 1000). Log: `titular.limite`, com antes e depois.
+- Contam os vinculados **ativos** mais os convites de vinculado **pendentes** (não usados, não revogados, não expirados).
+- Titular novo nasce com 0. O titular do admin não tem limite.
+- Convidar ou reativar um vinculado acima do limite é recusado com 409, inclusive quando quem faz é o admin (ele sobe o limite antes).
+- A checagem trava o titular na transação (`pg_advisory_xact_lock`): convites simultâneos não furam o limite.
+- Baixar o limite não inativa ninguém.
+- Testes em `api/src/usuarios/limite.test.ts`; a rota entra na bateria de `auth/reautenticacao.test.ts` e no catálogo de `isolamento.test.ts`.
 
 ## Regras de dependência
 

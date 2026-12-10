@@ -151,6 +151,15 @@ async function percorrerOSistema(): Promise<void> {
   const convB = await chamar(admin, "POST", "/admin/convites", { email: emailB, nomeTitular: "Casa B" });
   await aceitar(tokenDoLink(convB), SENHAS.titular);
   const b = await logar(emailB, SENHAS.titular);
+  // titular.limite: titular novo nasce sem vagas (decisão 40); o admin libera uma.
+  const idTitularB = (
+    await owner.query(`SELECT titular_id FROM usuario WHERE lower(email) = $1`, [emailB])
+  ).rows[0].titular_id as string;
+  const libera = await chamar(admin, "PUT", `/admin/titulares/${idTitularB}/limite`, {
+    limite: 1,
+    senha: SENHAS.admin,
+  });
+  expect(libera.statusCode).toBe(200);
   const emailV = novoEmail();
   const convV = await chamar(b, "POST", "/usuarios/convites", {
     email: emailV,

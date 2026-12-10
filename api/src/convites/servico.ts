@@ -7,6 +7,7 @@ import { gravarPermissoes, lerPermissoes, type Permissoes } from "../auth/permis
 import { criarCategoriasPadrao } from "../categorias/padrao.js";
 import { convite, titular, usuario } from "../db/schema.js";
 import { registrarLog } from "../log.js";
+import { mensagemLimite, travarEVerificarVaga } from "../usuarios/limite.js";
 
 export const VALIDADE_CONVITE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -14,7 +15,8 @@ export type CodigoErroConvite =
   | "invalido" // não existe, expirou ou já foi usado (propositalmente indistinguíveis)
   | "email_cadastrado"
   | "pendente_existente"
-  | "senha_invalida";
+  | "senha_invalida"
+  | "limite_atingido";
 
 /** Erro com mensagem segura para devolver ao cliente. */
 export class ErroConvite extends Error {
@@ -78,6 +80,12 @@ export async function criarConvite(
       .limit(1);
     if (pendente) {
       throw new ErroConvite("pendente_existente", "Já existe um convite pendente para este e-mail");
+    }
+
+    // Decisão 40: convite de vinculado só cabe dentro do limite de acessos do titular.
+    if (dados.vinculado) {
+      const vaga = await travarEVerificarVaga(tx, dados.vinculado.titularId);
+      if (!vaga.cabe) throw new ErroConvite("limite_atingido", mensagemLimite(vaga));
     }
 
     const token = randomBytes(32).toString("base64url");

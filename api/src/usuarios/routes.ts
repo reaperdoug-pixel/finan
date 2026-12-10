@@ -7,6 +7,7 @@ import { exigirGestor, type AuthConfig } from "../auth/routes.js";
 import type { SessaoAtual } from "../auth/sessao.js";
 import { criarConvite, ErroConvite } from "../convites/servico.js";
 import { titular, usuario } from "../db/schema.js";
+import { usoDeAcessos } from "./limite.js";
 import { convitesPendentes, definirPermissoes, listarVinculados } from "./servico.js";
 
 type ReqComSessao = FastifyRequest & { sessao: SessaoAtual };
@@ -16,6 +17,7 @@ const STATUS_POR_CODIGO = {
   email_cadastrado: 409,
   pendente_existente: 409,
   senha_invalida: 400,
+  limite_atingido: 409,
 } as const;
 
 const corpoConvidar = z.object({
@@ -115,6 +117,7 @@ export function rotasUsuarios(app: FastifyInstance, cfg: AuthConfig): void {
     return {
       usuarios: await listarVinculados(db, alvo.id),
       convitesPendentes: await convitesPendentes(db, alvo.id),
+      limite: await usoDeAcessos(db, alvo.id),
     };
   });
 

@@ -75,14 +75,20 @@ export async function inserirUsuario(
     ativo?: boolean;
     titularAtivo?: boolean;
     permissoes?: PermissoesParciais;
+    /**
+     * Limite de vinculados do titular criado aqui. Em produção o padrão é 0 (decisão 40);
+     * nos testes o padrão é folgado para os fluxos de convite não esbarrarem nele.
+     */
+    limiteVinculados?: number;
   },
 ): Promise<{ id: string; email: string; titularId: string }> {
   const titularId =
     o.titularId ??
     ((
       await env.owner.query(
-        `INSERT INTO titular (nome, ativo, inativado_em) VALUES ($1, $2, CASE WHEN $2 THEN NULL ELSE now() END) RETURNING id`,
-        [`Titular ${randomUUID()}`, o.titularAtivo !== false],
+        `INSERT INTO titular (nome, ativo, inativado_em, limite_vinculados)
+         VALUES ($1, $2, CASE WHEN $2 THEN NULL ELSE now() END, $3) RETURNING id`,
+        [`Titular ${randomUUID()}`, o.titularAtivo !== false, o.limiteVinculados ?? 50],
       )
     ).rows[0].id as string);
   const email = env.novoEmail();

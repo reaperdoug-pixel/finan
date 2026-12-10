@@ -23,6 +23,7 @@ const STATUS_POR_CODIGO = {
   email_cadastrado: 409,
   pendente_existente: 409,
   senha_invalida: 400,
+  limite_atingido: 409,
 } as const;
 
 export function rotasConvites(app: FastifyInstance, cfg: AuthConfig): void {

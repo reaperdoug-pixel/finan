@@ -20,6 +20,7 @@ export const ACOES_LOG = {
   usuarioReativado: "usuario.reativado",
   titularInativado: "titular.inativado",
   titularReativado: "titular.reativado",
+  titularLimite: "titular.limite",
   conviteRevogado: "convite.revogado",
   redefinicaoCriada: "redefinicao.criada",
   redefinicaoConcluida: "redefinicao.concluida",

@@ -3,21 +3,8 @@ import { api, ApiErro } from "../api";
 import { DialogoSenha } from "../componentes/DialogoSenha";
 import { LinkConvite } from "../componentes/LinkConvite";
 import { Modal } from "../componentes/Modal";
+import { ACOES_TELA as ACOES, limiteAtingido, MODULOS_TELA as MODULOS, textoAcessos, type UsoAcessos } from "../acessos";
 import type { Acao, Modulo, Permissoes } from "../tipos";
-
-const MODULOS: { id: Modulo; nome: string }[] = [
-  { id: "lancamentos", nome: "Lançamentos" },
-  { id: "categorias", nome: "Categorias" },
-  { id: "contas", nome: "Contas" },
-  { id: "contatos", nome: "Contatos" },
-  { id: "log", nome: "Log" },
-];
-const ACOES: { id: Acao; nome: string }[] = [
-  { id: "ver", nome: "Ver" },
-  { id: "cadastrar", nome: "Cadastrar" },
-  { id: "alterar", nome: "Alterar" },
-  { id: "excluir", nome: "Inativar" },
-];
 
 interface Vinculado {
   id: string;
@@ -54,14 +41,18 @@ export function Pessoas() {
   const [link, setLink] = useState<string | null>(null);
   const [editando, setEditando] = useState<Vinculado | null>(null);
   const [convidando, setConvidando] = useState(false);
+  const [limite, setLimite] = useState<UsoAcessos | null>(null);
   const [alvo, setAlvo] = useState<{ id: string; acao: "inativar" | "reativar"; email: string } | null>(
     null,
   );
 
   const carregar = useCallback(async () => {
-    const r = await api<{ usuarios: Vinculado[]; convitesPendentes: ConvitePendente[] }>("/usuarios");
+    const r = await api<{ usuarios: Vinculado[]; convitesPendentes: ConvitePendente[]; limite: UsoAcessos }>(
+      "/usuarios",
+    );
     setUsuarios(r.usuarios);
     setConvites(r.convitesPendentes);
+    setLimite(r.limite);
   }, []);
   useEffect(() => {
     carregar().catch((e) => setErro(e instanceof ApiErro ? e.message : "Falha ao carregar"));
@@ -71,10 +62,21 @@ export function Pessoas() {
     <>
       <div className="pagina-cab">
         <h1>Pessoas</h1>
-        <button type="button" className="btn" onClick={() => setConvidando(true)}>
+        <button
+          type="button"
+          className="btn"
+          disabled={limite ? limiteAtingido(limite) : false}
+          onClick={() => setConvidando(true)}
+        >
           Novo convite
         </button>
       </div>
+      {limite ? (
+        <p className="meta" aria-live="polite">
+          Acessos liberados: {textoAcessos(limite)} (vinculados ativos + convites pendentes).
+          {limiteAtingido(limite) ? " Limite atingido: peça ao administrador para aumentar." : null}
+        </p>
+      ) : null}
       {erro ? <p className="erro">{erro}</p> : null}
       {link ? <LinkConvite link={link} /> : null}
       {convidando ? (

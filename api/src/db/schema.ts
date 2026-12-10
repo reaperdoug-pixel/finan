@@ -47,8 +47,16 @@ export const titular = pgTable(
   {
     ...comuns,
     nome: text("nome").notNull(),
+    /**
+     * Quantos acessos (vinculados ativos + convites de vinculado pendentes) o titular pode
+     * liberar. Definido só pelo admin; nasce 0 (decisão 40). Não vale para o titular do admin.
+     */
+    limiteVinculados: integer("limite_vinculados").notNull().default(0),
   },
-  () => [checkAtivo("titular")],
+  () => [
+    checkAtivo("titular"),
+    check("titular_limite_vinculados_faixa", sql.raw(`limite_vinculados BETWEEN 0 AND 1000`)),
+  ],
 );
 
 export const usuario = pgTable(

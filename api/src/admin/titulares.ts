@@ -4,6 +4,7 @@ import { camposInativacao, camposReativacao } from "../ciclo-de-vida.js";
 import type { Db } from "../db/client.js";
 import { titular, usuario } from "../db/schema.js";
 import { registrarLog } from "../log.js";
+import { sqlConvitesPendentes, sqlTitularDoAdmin, sqlVinculadosAtivos } from "../usuarios/limite.js";
 
 /** Escapa os curingas do LIKE para a busca por nome ser literal. */
 const escaparLike = (t: string) => t.replace(/[\\%_]/g, "\\$&");
@@ -26,6 +27,10 @@ export async function listarTitulares(
       // `"titular"."id"` escrito por extenso de propósito: com uma só tabela no FROM o Drizzle
       // omitiria o nome da tabela e, dentro da subconsulta, `id` passaria a ser o do usuário.
       totalUsuarios: sql<number>`(select count(*)::int from usuario u where u.titular_id = "titular"."id")`,
+      // Decisão 40: quantos acessos o titular liberou e o máximo (null = titular do admin).
+      limiteVinculados: sql<number | null>`case when ${sqlTitularDoAdmin(sql`"titular"."id"`)} then null else "titular"."limite_vinculados" end`,
+      vinculadosAtivos: sql<number>`${sqlVinculadosAtivos(sql`"titular"."id"`)}`,
+      convitesPendentes: sql<number>`${sqlConvitesPendentes(sql`"titular"."id"`)}`,
     })
     .from(titular)
     .where(o.busca ? ilike(titular.nome, `%${escaparLike(o.busca)}%`) : undefined)
@@ -104,5 +109,39 @@ export async function reativarTitular(db: Db, m: Mudanca): Promise<boolean> {
       depois: { ativo: true },
     });
     return true;
+  });
+}
+
+/**
+ * Define o limite de acessos (vinculados) do titular. Só o admin, com senha (a rota confere).
+ * Baixar o limite não tira ninguém: só impede novos convites e reativações acima dele.
+ */
+export async function definirLimiteVinculados(
+  db: Db,
+  m: Mudanca & { limite: number },
+): Promise<{ antes: number } | null> {
+  return db.transaction(async (tx) => {
+    const [atual] = await tx
+      .select({ limite: titular.limiteVinculados })
+      .from(titular)
+      .where(eq(titular.id, m.titularId))
+      .for("update");
+    if (!atual) return null;
+    await tx
+      .update(titular)
+      .set({ limiteVinculados: m.limite, atualizadoEm: sql`now()` })
+      .where(eq(titular.id, m.titularId));
+    await registrarLog(tx, {
+      acao: "titular.limite",
+      usuarioId: m.porUsuarioId,
+      titularId: m.titularId,
+      entidade: "titular",
+      entidadeId: m.titularId,
+      ip: m.ip,
+      confirmadoPor: m.porUsuarioId,
+      antes: { limiteVinculados: atual.limite },
+      depois: { limiteVinculados: m.limite },
+    });
+    return { antes: atual.limite };
   });
 }

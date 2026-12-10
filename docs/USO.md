@@ -68,25 +68,25 @@ Os dois jeitos são por **convite**. Ninguém recebe senha de você: a pessoa ab
 | Quero que a pessoa… | Tipo | Quem pode convidar | Tela |
 |---------------------|------|--------------------|------|
 | tenha as próprias finanças, sem ver as minhas | **Titular** | só o admin | Configurações → **Titulares** |
-| trabalhe nas minhas finanças, só no que eu liberar | **Vinculado** | o admin ou o titular do espaço | Configurações → **Pessoas** |
+| trabalhe nas minhas finanças, só no que eu liberar | **Vinculado** | o admin, ou o titular do espaço dentro do limite dele | Configurações → **Pessoas** |
 
 ### Usuário independente (titular)
 
 Para um amigo que vai controlar as próprias finanças. Ele ganha um espaço separado, com categorias, contas e lançamentos próprios. Ele não vê nada seu, e você também não vê os lançamentos dele no uso normal.
 
-1. Configurações → **Titulares** → **Convidar titular**.
+1. Configurações → **Titulares** → **Novo convite**.
 2. Preencha o **e-mail** da pessoa e o **nome do espaço** (ex.: "Finanças do João").
 3. **Gerar convite**. O link aparece uma única vez: copie na hora.
 4. Envie o link por WhatsApp, e-mail ou outro canal. O app não envia nada sozinho.
 5. A pessoa abre o link, define a senha e entra. O espaço dela já começa com as categorias padrão.
 
-Depois disso, ela pode convidar vinculados para o espaço dela, mas não pode convidar outros titulares.
+Depois disso, ela pode convidar vinculados para o espaço dela, **até o limite que você definir** (veja abaixo), mas não pode convidar outros titulares. Um titular novo começa com limite 0: ele só consegue convidar alguém depois que você liberar.
 
 ### Usuário que trabalha nos meus dados (vinculado)
 
 Para quem divide as contas com você, um contador ou alguém que só lança despesas. A pessoa entra no **seu** espaço e faz só o que você liberar.
 
-1. Configurações → **Pessoas** → **Convidar vinculado**.
+1. Configurações → **Pessoas** → **Novo convite**.
 2. Preencha o **e-mail** da pessoa e **a sua senha**, que confirma que é você.
 3. Marque as permissões: Lançamentos, Categorias, Contas e Contatos têm **Ver**, **Cadastrar**, **Alterar** e **Inativar**. O Log só tem **Ver**.
 4. **Gerar convite**, copie o link e envie.
@@ -100,6 +100,18 @@ Para quem divide as contas com você, um contador ou alguém que só lança desp
 "Alterar" e "Inativar" não valem sem "Ver" no mesmo módulo; o app recusa a combinação.
 
 **Mudar ou tirar o acesso:** na tela **Pessoas**, mude as permissões (vale na hora, sem a pessoa entrar de novo) ou **Inative** o usuário. As duas ações pedem a sua senha, e nada é apagado.
+
+### Limite de acessos de cada titular (só o admin)
+
+Você decide quantas pessoas cada titular pode colocar no espaço dele.
+
+- Em Configurações → **Titulares**, cada espaço mostra quantos acessos usa e o máximo, por exemplo "Sabrina · 2 de 3 acessos". Contam os vinculados ativos mais os convites ainda pendentes.
+- **Acessos** abre a lista de quem tem acesso àquele espaço, com o que cada um pode fazer, e os convites pendentes.
+- **Limite** muda o máximo (de 0 a 1000) e pede a sua senha. A mudança fica no Log.
+- Baixar o limite não tira ninguém: só impede novos convites e reativações acima dele.
+- O seu próprio espaço (admin) não tem limite.
+
+Do lado do titular, a tela **Pessoas** mostra "X de Y acessos". No limite, o botão **Novo convite** fica desabilitado, com o aviso para pedir mais ao administrador.
 
 ### Regras dos convites
 

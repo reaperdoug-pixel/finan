@@ -74,9 +74,11 @@ async function logar(email: string, senha: string): Promise<Omit<Logado, "id" | 
 /** Cria um titular novo (com um usuário titular ou admin) direto no banco e faz login de verdade. */
 async function criarELogar(papel: "admin" | "titular"): Promise<Logado> {
   const email = novoEmail();
-  const t = await owner.query(`INSERT INTO titular (nome) VALUES ($1) RETURNING id`, [
-    `Titular ${randomUUID()}`,
-  ]);
+  // Limite folgado: o limite de acessos (decisão 40) tem os próprios testes em limite.test.ts.
+  const t = await owner.query(
+    `INSERT INTO titular (nome, limite_vinculados) VALUES ($1, 50) RETURNING id`,
+    [`Titular ${randomUUID()}`],
+  );
   const u = await owner.query(
     `INSERT INTO usuario (titular_id, email, senha_hash, papel) VALUES ($1, $2, $3, $4) RETURNING id`,
     [t.rows[0].id, email, hashDaSenha, papel],

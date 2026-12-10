@@ -6,6 +6,7 @@ import { exigirGestor, type AuthConfig } from "../auth/routes.js";
 import { revogarConvite } from "../convites/servico.js";
 import { titular, usuario } from "../db/schema.js";
 import { inativarUsuario, reativarUsuario } from "./ciclo.js";
+import { mensagemLimite } from "./limite.js";
 
 const paramsId = z.object({ id: z.uuid() });
 
@@ -105,12 +106,13 @@ export function rotasCicloDeUsuarios(app: FastifyInstance, cfg: AuthConfig): voi
 
     if (!(await confirmarSenha(db, req, reply, senhaDoCorpo(req.body)))) return;
 
-    const feito = await reativarUsuario(db, {
-      alvo: { id: alvo.id, titularId: alvo.titularId },
+    const r = await reativarUsuario(db, {
+      alvo: { id: alvo.id, titularId: alvo.titularId, papel: alvo.papel },
       porUsuarioId: req.sessao.usuario.id,
       ip: req.ip,
     });
-    if (!feito) return reply.code(409).send({ erro: "O usuário já está ativo" });
+    if (r.status === "sem_vaga") return reply.code(409).send({ erro: mensagemLimite(r.uso) });
+    if (r.status === "ja_ativo") return reply.code(409).send({ erro: "O usuário já está ativo" });
     return { ativo: true };
   });
 

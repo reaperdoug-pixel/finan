@@ -114,7 +114,7 @@ Isolamento entre titulares, permissões por módulo, regra de inativação, reau
 - Média de previsão ignora lançamentos inativos e meses sem lançamento na categoria.
 - Orçamento pode ser definido para categorias mães (soma das filhas) ou folhas.
 - Transferência entre contas usa o mesmo valor nas duas pontas; sem taxas.
-- Limite de usuários vinculados por titular: sem limite na v1.
+- Limite de usuários vinculados por titular: definido pelo admin para cada titular; nasce 0; o titular do admin não tem limite (decisão 40).
 - Saldo da conta = saldo inicial + realizados (previstos não contam).
 - Edição de lançamento realizado de mês passado é permitida (e registrada no log).
 - Hospedagem: VPS Hostinger com Ubuntu 24.04 em `finan.degehub.io` (decisão 39). Backup offsite ainda a definir.

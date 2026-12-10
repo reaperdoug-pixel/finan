@@ -1,17 +1,23 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Navigate } from "react-router-dom";
+import { resumoPermissoes, textoAcessos } from "../acessos";
 import { api, ApiErro } from "../api";
 import { DialogoSenha } from "../componentes/DialogoSenha";
 import { LinkConvite } from "../componentes/LinkConvite";
 import { Modal } from "../componentes/Modal";
 import { rotaInicial } from "../rotas";
 import { useMe } from "../sessao";
+import type { Permissoes } from "../tipos";
 
 interface Titular {
   id: string;
   nome: string;
   ativo: boolean;
   totalUsuarios: number;
+  /** Máximo de acessos (vinculados) que o titular pode liberar; null = titular do admin. */
+  limiteVinculados: number | null;
+  vinculadosAtivos: number;
+  convitesPendentes: number;
 }
 interface ConviteAdmin {
   id: string;
@@ -26,6 +32,8 @@ export function Titulares() {
   const [erro, setErro] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [convidando, setConvidando] = useState(false);
+  const [editandoLimite, setEditandoLimite] = useState<Titular | null>(null);
+  const [abertos, setAbertos] = useState<string | null>(null);
   const [alvo, setAlvo] = useState<{ id: string; acao: "inativar" | "reativar"; nome: string } | null>(
     null,
   );
@@ -71,9 +79,29 @@ export function Titulares() {
           <li key={t.id}>
             <strong>{t.nome}</strong>
             <span className="meta">
-              {t.ativo ? "Ativo" : "Inativo"} · {t.totalUsuarios} usuário(s)
+              {t.ativo ? "Ativo" : "Inativo"} ·{" "}
+              {textoAcessos({
+                usados: t.vinculadosAtivos + t.convitesPendentes,
+                maximo: t.limiteVinculados,
+              })}
+              {t.convitesPendentes ? ` (${t.convitesPendentes} convite(s) pendente(s))` : null}
             </span>
             <div className="acoes">
+              {t.ativo ? (
+                <button
+                  type="button"
+                  className="btn-sec"
+                  aria-expanded={abertos === t.id}
+                  onClick={() => setAbertos(abertos === t.id ? null : t.id)}
+                >
+                  Acessos
+                </button>
+              ) : null}
+              {t.limiteVinculados !== null ? (
+                <button type="button" className="btn-sec" onClick={() => setEditandoLimite(t)}>
+                  Limite
+                </button>
+              ) : null}
               {t.ativo ? (
                 <button
                   type="button"
@@ -92,9 +120,24 @@ export function Titulares() {
                 </button>
               )}
             </div>
+            {abertos === t.id ? (
+              <div className="acessos-titular">
+                <AcessosDoTitular titularId={t.id} />
+              </div>
+            ) : null}
           </li>
         ))}
       </ul>
+      {editandoLimite ? (
+        <FormLimite
+          titular={editandoLimite}
+          aoFechar={() => setEditandoLimite(null)}
+          aoSalvo={() => {
+            setEditandoLimite(null);
+            void carregar();
+          }}
+        />
+      ) : null}
       {convites.length ? (
         <>
           <h2>Convites de titular</h2>
@@ -167,6 +210,113 @@ function ConviteTitular({
       <label>
         Nome do espaço
         <input value={nomeTitular} onChange={(e) => setNome(e.target.value)} required maxLength={120} />
+      </label>
+    </Modal>
+  );
+}
+
+interface AcessoVinculado {
+  id: string;
+  email: string;
+  ativo: boolean;
+  permissoes: Permissoes;
+}
+
+/** Quem tem acesso ao espaço do titular e o que cada um pode fazer (só leitura). */
+function AcessosDoTitular({ titularId }: { titularId: string }) {
+  const [dados, setDados] = useState<{
+    usuarios: AcessoVinculado[];
+    convitesPendentes: { id: string; email: string; expiraEm: string }[];
+  } | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    api<NonNullable<typeof dados>>(`/usuarios?titularId=${encodeURIComponent(titularId)}`)
+      .then(setDados)
+      .catch((e) => setErro(e instanceof ApiErro ? e.message : "Falha ao carregar"));
+  }, [titularId]);
+
+  if (erro) return <p className="erro">{erro}</p>;
+  if (!dados) return <p className="meta">Carregando…</p>;
+  if (!dados.usuarios.length && !dados.convitesPendentes.length) {
+    return <p className="vazio">Nenhum acesso liberado</p>;
+  }
+  return (
+    <ul className="lista">
+      {dados.usuarios.map((u) => (
+        <li key={u.id}>
+          {u.email}
+          <span className="meta">
+            {u.ativo ? "Ativo" : "Inativo (não conta)"} · {resumoPermissoes(u.permissoes)}
+          </span>
+        </li>
+      ))}
+      {dados.convitesPendentes.map((c) => (
+        <li key={c.id}>
+          {c.email}
+          <span className="meta">
+            Convite pendente, expira em {new Date(c.expiraEm).toLocaleString("pt-BR")}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function FormLimite({
+  titular,
+  aoSalvo,
+  aoFechar,
+}: {
+  titular: Titular;
+  aoSalvo: () => void;
+  aoFechar: () => void;
+}) {
+  const [limite, setLimite] = useState(String(titular.limiteVinculados ?? 0));
+  const [senha, setSenha] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    setErro(null);
+    try {
+      await api(`/admin/titulares/${titular.id}/limite`, {
+        method: "PUT",
+        body: { limite: Number(limite), senha },
+      });
+      aoSalvo();
+    } catch (err) {
+      setErro(err instanceof ApiErro ? err.message : "Não foi possível salvar");
+    }
+  }
+
+  const usados = titular.vinculadosAtivos + titular.convitesPendentes;
+  return (
+    <Modal
+      titulo={`Limite de acessos de ${titular.nome}`}
+      icone="pessoas"
+      rotuloSalvar="Salvar limite"
+      dica={`Hoje usa ${usados} (vinculados ativos + convites pendentes). Baixar o limite não tira ninguém: só impede novos convites.`}
+      erro={erro}
+      aoEnviar={(e) => void enviar(e)}
+      aoFechar={aoFechar}
+    >
+      <label>
+        Máximo de acessos
+        <input
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={1000}
+          step={1}
+          value={limite}
+          onChange={(e) => setLimite(e.target.value)}
+          required
+        />
+      </label>
+      <label>
+        Sua senha
+        <input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
       </label>
     </Modal>
   );
