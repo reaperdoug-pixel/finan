@@ -358,6 +358,9 @@ h2 {
   grid-template-columns: minmax(0, 1fr);
 }
 .pn-card {
+  /* Âncora dos filhos absolutos, como a tabela .so-leitor dos gráficos: tabela ignora
+     width/height de 1px, e sem âncora ela sai do cartão e bloqueia cliques no celular. */
+  position: relative;
   background: var(--superficie);
   border: 1px solid var(--linha);
   border-radius: var(--raio);
