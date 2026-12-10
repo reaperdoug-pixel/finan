@@ -201,7 +201,7 @@ function LayoutConteudo() {
             <span className="nav-avatar cabeca-avatar" aria-hidden="true">
               {usuario.email.charAt(0).toUpperCase()}
             </span>
-            <span className="cabeca-ola-txt">Olá, {nomeCurto(usuario.email)}</span>
+            <span className="cabeca-ola-txt">{nomeCurto(usuario.email)}</span>
           </span>
           {extrasMobile.length > 0 ? (
             <button

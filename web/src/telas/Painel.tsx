@@ -73,7 +73,7 @@ export function PainelGeral() {
       <div className="pagina-cab">
         <div>
           <h1>Painel</h1>
-          <p className="cab-subtitulo">Seu saldo, as movimentações do mês e o previsto.</p>
+          <p className="cab-subtitulo">Seu saldo, as movimentações do mês e o previsto</p>
         </div>
         {podeCriar ? (
           <div className="cab-acoes">

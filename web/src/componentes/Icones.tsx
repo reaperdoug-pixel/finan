@@ -32,11 +32,11 @@ export type NomeIcone =
 
 const svg = {
   viewBox: "0 0 24 24",
-  width: 20,
-  height: 20,
+  width: 18,
+  height: 18,
   fill: "none" as const,
   stroke: "currentColor",
-  strokeWidth: 1.75,
+  strokeWidth: 1.5,
   strokeLinecap: "round" as const,
   strokeLinejoin: "round" as const,
   "aria-hidden": true as const,

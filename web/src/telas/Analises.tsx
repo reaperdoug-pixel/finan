@@ -22,7 +22,7 @@ export function Analises() {
         <div>
           <h1>Análises</h1>
           <p className="cab-subtitulo">
-            Evolução mensal, previsto × realizado, categorias e fôlego do saldo.
+            Evolução mensal, previsto × realizado, categorias e fôlego do saldo
           </p>
         </div>
         <Link to="/painel" className="btn-sec cab-novo">
