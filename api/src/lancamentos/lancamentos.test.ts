@@ -386,6 +386,13 @@ describe("listar e filtros", () => {
     const porSub = (await listar(t, "?busca=_especial")).json().lancamentos as Lanc[];
     expect(porSub.map((x) => x.descricao)).toEqual(["Taxa 100% digital"]);
   });
+
+  it("recusa busca com caractere nulo com 400, sem chegar ao banco", async () => {
+    const t = await entrar(env, { papel: "titular" });
+    const res = await listar(t, "?busca=a%00b");
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ erro: "Parâmetros inválidos" });
+  });
 });
 
 describe("alterar lançamento", () => {

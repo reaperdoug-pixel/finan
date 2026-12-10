@@ -14,6 +14,7 @@ import { rotasPainel } from "./painel/routes.js";
 import { rotasRedefinicao } from "./redefinicao/routes.js";
 import { rotasCicloDeUsuarios } from "./usuarios/ciclo-routes.js";
 import { rotasUsuarios } from "./usuarios/routes.js";
+import { recusarCaractereNulo } from "./caractere-nulo.js";
 import { tratarErro } from "./erros.js";
 import { opcoesLogger } from "./logger.js";
 import { PROXIES_PADRAO } from "./proxy.js";
@@ -36,6 +37,7 @@ export function buildApp(cfg: AppConfig): FastifyInstance {
   });
 
   app.setErrorHandler(tratarErro);
+  recusarCaractereNulo(app);
 
   // Toda resposta da API leva cabeçalhos de segurança. Dado financeiro nunca vai para cache.
   // CSP e HSTS da página ficam no Caddy (ver deploy/Caddyfile.exemplo).
