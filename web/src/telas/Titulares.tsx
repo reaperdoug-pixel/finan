@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Navigate } from "react-router-dom";
 import { resumoPermissoes, textoAcessos } from "../acessos";
+import {
+  convitesDeTitular,
+  dataHora,
+  ROTULO_STATUS,
+  textoUso,
+  type ConviteAdmin,
+  type Titular,
+} from "../titulares";
 import { api, ApiErro } from "../api";
 import { DialogoSenha } from "../componentes/DialogoSenha";
 import { LinkConvite } from "../componentes/LinkConvite";
@@ -8,22 +16,6 @@ import { Modal } from "../componentes/Modal";
 import { rotaInicial } from "../rotas";
 import { useMe } from "../sessao";
 import type { Permissoes } from "../tipos";
-
-interface Titular {
-  id: string;
-  nome: string;
-  ativo: boolean;
-  totalUsuarios: number;
-  /** Máximo de acessos (vinculados) que o titular pode liberar; null = titular do admin. */
-  limiteVinculados: number | null;
-  vinculadosAtivos: number;
-  convitesPendentes: number;
-}
-interface ConviteAdmin {
-  id: string;
-  email: string;
-  nomeTitular: string | null;
-}
 
 export function Titulares() {
   const { usuario, permissoes } = useMe();
@@ -37,6 +29,9 @@ export function Titulares() {
   const [alvo, setAlvo] = useState<{ id: string; acao: "inativar" | "reativar"; nome: string } | null>(
     null,
   );
+  const [redefinir, setRedefinir] = useState<Titular | null>(null);
+  const [cancelar, setCancelar] = useState<ConviteAdmin | null>(null);
+  const [reenviar, setReenviar] = useState<ConviteAdmin | null>(null);
 
   const carregar = useCallback(async () => {
     const [t, c] = await Promise.all([
@@ -44,7 +39,7 @@ export function Titulares() {
       api<{ convites: ConviteAdmin[] }>("/admin/convites"),
     ]);
     setLista(t.titulares);
-    setConvites(c.convites);
+    setConvites(convitesDeTitular(c.convites));
   }, []);
   useEffect(() => {
     if (usuario.papel !== "admin") return;
@@ -86,6 +81,10 @@ export function Titulares() {
               })}
               {t.convitesPendentes ? ` (${t.convitesPendentes} convite(s) pendente(s))` : null}
             </span>
+            <span className="meta">
+              {t.donoEmail ? `${t.donoEmail} · ` : null}
+              {textoUso(t)}
+            </span>
             <div className="acoes">
               {t.ativo ? (
                 <button
@@ -100,6 +99,12 @@ export function Titulares() {
               {t.limiteVinculados !== null ? (
                 <button type="button" className="btn-sec" onClick={() => setEditandoLimite(t)}>
                   Limite
+                </button>
+              ) : null}
+              {/* O admin recupera a própria senha pelo comando no servidor (docs/BACKUP.md). */}
+              {t.ativo && t.donoId && t.limiteVinculados !== null ? (
+                <button type="button" className="btn-sec" onClick={() => setRedefinir(t)}>
+                  Redefinir senha
                 </button>
               ) : null}
               {t.ativo ? (
@@ -144,12 +149,62 @@ export function Titulares() {
           <ul className="lista">
             {convites.map((c) => (
               <li key={c.id}>
-                {c.email}
-                <span className="meta">{c.nomeTitular}</span>
+                <strong>{c.email}</strong>
+                <span className="meta">
+                  {c.nomeTitular} · {ROTULO_STATUS[c.status]}
+                  {c.status === "pendente" ? `, vence em ${dataHora(c.expiraEm)}` : null}
+                </span>
+                <div className="acoes">
+                  {c.status === "pendente" ? (
+                    <button type="button" className="btn-perigo" onClick={() => setCancelar(c)}>
+                      Cancelar
+                    </button>
+                  ) : (
+                    <button type="button" className="btn-sec" onClick={() => setReenviar(c)}>
+                      Gerar de novo
+                    </button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
         </>
+      ) : null}
+      {redefinir ? (
+        <DialogoSenha
+          titulo={`Redefinir a senha de ${redefinir.donoEmail ?? redefinir.nome}`}
+          aoFechar={() => setRedefinir(null)}
+          aoConfirmar={async (senha) => {
+            const r = await api<{ link: string }>(`/admin/usuarios/${redefinir.donoId}/redefinicao`, {
+              method: "POST",
+              body: { senha },
+            });
+            setRedefinir(null);
+            setLink(r.link);
+          }}
+        />
+      ) : null}
+      {cancelar ? (
+        <DialogoSenha
+          titulo={`Cancelar o convite de ${cancelar.email}`}
+          aoFechar={() => setCancelar(null)}
+          aoConfirmar={async (senha) => {
+            await api(`/admin/convites/${cancelar.id}/revogar`, { method: "POST", body: { senha } });
+            setCancelar(null);
+            await carregar();
+          }}
+        />
+      ) : null}
+      {reenviar ? (
+        <ConviteTitular
+          inicial={{ email: reenviar.email, nomeTitular: reenviar.nomeTitular ?? "" }}
+          aoFechar={() => setReenviar(null)}
+          aoCriado={(l) => {
+            setLink(l);
+            setReenviar(null);
+            void carregar();
+          }}
+        />
       ) : null}
       {alvo ? (
         <DialogoSenha
@@ -169,12 +224,15 @@ export function Titulares() {
 function ConviteTitular({
   aoCriado,
   aoFechar,
+  inicial,
 }: {
   aoCriado: (link: string) => void;
   aoFechar: () => void;
+  /** Para "Gerar de novo": e-mail e nome do convite vencido ou cancelado. */
+  inicial?: { email: string; nomeTitular: string };
 }) {
-  const [email, setEmail] = useState("");
-  const [nomeTitular, setNome] = useState("");
+  const [email, setEmail] = useState(inicial?.email ?? "");
+  const [nomeTitular, setNome] = useState(inicial?.nomeTitular ?? "");
   const [erro, setErro] = useState<string | null>(null);
 
   async function enviar(e: FormEvent) {

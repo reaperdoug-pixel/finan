@@ -295,6 +295,32 @@ describe("inativar titular (só admin)", () => {
     expect((await env.app.inject({ method: "GET", url: "/admin/titulares" })).statusCode).toBe(401);
   });
 
+  it("a listagem mostra o dono de cada espaço e o uso dele (só logins do dono, com sucesso)", async () => {
+    const admin = await entrar(env, { papel: "admin" });
+    const { u1 } = await titularComDoisUsuarios(); // u1 e o vinculado já entraram 1 vez cada
+    await logar(env, u1.email); // 2º login do dono
+    expect((await loginDireto(u1.email, "senha-errada-123")).statusCode).toBe(401); // falha não conta
+    const nome = (await un(`SELECT nome FROM titular WHERE id = $1`, [u1.titularId]))[0]!.nome as string;
+
+    const res = await chamar(env, admin, "GET", `/admin/titulares?busca=${encodeURIComponent(nome)}`);
+    const [t] = res.json().titulares as Record<string, unknown>[];
+    expect(t).toMatchObject({ donoId: u1.id, donoEmail: u1.email, totalLogins: 2 });
+    const ultimo = (
+      await un(
+        `SELECT max(ocorrido_em) AS m FROM log WHERE usuario_id = $1 AND acao = 'login.sucesso'`,
+        [u1.id],
+      )
+    )[0]!.m as Date;
+    expect(new Date(t!.ultimoLogin as string).getTime()).toBe(ultimo.getTime());
+    expect(new Date(t!.usaDesde as string).getTime()).toBeLessThanOrEqual(ultimo.getTime());
+
+    // espaço cujo dono nunca entrou: sem último login e zero logins
+    const novo = await inserirUsuario(env, { papel: "titular" });
+    const nomeNovo = (await un(`SELECT nome FROM titular WHERE id = $1`, [novo.titularId]))[0]!.nome as string;
+    const r2 = await chamar(env, admin, "GET", `/admin/titulares?busca=${encodeURIComponent(nomeNovo)}`);
+    expect(r2.json().titulares[0]).toMatchObject({ donoId: novo.id, ultimoLogin: null, totalLogins: 0 });
+  });
+
   it("a listagem pagina: percorre todos sem repetir e sem perder", async () => {
     const admin = await entrar(env, { papel: "admin" });
     await titularComDoisUsuarios();

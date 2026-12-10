@@ -1,6 +1,6 @@
 # FINAN — regras para agentes
 
-Sistema web de finanças pessoais, multiusuário. Fonte da verdade: `docs/ESPECIFICACAO.md`. Decisões: `docs/DECISOES.md`. Permissões: `docs/PERMISSOES.md`. Convenções: `docs/CONVENCOES.md`. Plano atual: `docs/PLANO-FASE-1.md`.
+Sistema web de finanças pessoais, multiusuário. Fonte da verdade: `docs/ESPECIFICACAO.md`. Decisões: `docs/DECISOES.md`. Permissões: `docs/PERMISSOES.md`. Convenções: `docs/CONVENCOES.md`. Plano atual: `docs/PLANO-FASE-1.md`. Ideias para depois (não implemente sem pedido): `docs/PROXIMA-VERSAO.md`.
 
 Se algo pedido contradiz a especificação, pare e pergunte. Não reabra decisões registradas em `DECISOES.md`.
 

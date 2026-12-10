@@ -102,6 +102,19 @@ Para quem divide as contas com você, um contador ou alguém que só lança desp
 
 **Mudar ou tirar o acesso:** na tela **Pessoas**, mude as permissões (vale na hora, sem a pessoa entrar de novo) ou **Inative** o usuário. As duas ações pedem a sua senha, e nada é apagado.
 
+### Painel do admin na tela Titulares
+
+Só você (admin) vê esta tela.
+
+- **Cada espaço** mostra o e-mail do dono e o uso: "Usa desde 01/12/2026 · último acesso 10/12/2026, 14:30 · 8 logins". Quem ainda não entrou aparece como "nunca entrou".
+- **Convites de titular** mostram um por e-mail, o mais recente, até a pessoa aceitar (aí ela passa para Espaços):
+  - **Aguardando aceite**, com a data em que vence, e o botão **Cancelar** (pede a sua senha).
+  - **Expirado** ou **Cancelado**, com o botão **Gerar de novo**, que abre o convite já preenchido e mostra um link novo.
+- **Redefinir senha** gera o link de nova senha do titular (veja "Regras dos convites").
+- Não existe "Excluir": use **Inativar** (nada se apaga; dá para reativar).
+
+Os titulares ainda não gerenciam os próprios convites: isso está em `docs/PROXIMA-VERSAO.md`.
+
 ### Limite de acessos de cada titular (só o admin)
 
 Você decide quantas pessoas cada titular pode colocar no espaço dele.
@@ -118,7 +131,8 @@ Do lado do titular, a tela **Pessoas** mostra "Acessos liberados: X de Y". No li
 
 - O link vale **7 dias** e só pode ser usado **uma vez**. Venceu, gere outro.
 - O app não envia e-mail de recuperação de senha.
-- **Esqueceu a senha (outro usuário):** a redefinição é feita pelo admin, mas **ainda não há botão para isso na tela**. Enquanto isso, a saída é inativar e convidar de novo com outro e-mail, ou pedir a redefinição pelo servidor.
+- **Esqueceu a senha (titular):** em Configurações → **Titulares**, botão **Redefinir senha** na linha do espaço. Pede a sua senha e mostra um link que vale uma vez: envie à pessoa, ela abre e cria a senha nova.
+- **Esqueceu a senha (vinculado):** ainda não há botão na tela; o servidor já aceita a redefinição pelo admin.
 - **Esqueceu a senha (admin):** pelo comando `npm run admin:redefinir` no servidor (passo a passo em `docs/BACKUP.md`).
 
 ## 6. Log

@@ -6,6 +6,16 @@ import { titular, usuario } from "../db/schema.js";
 import { registrarLog } from "../log.js";
 import { sqlConvitesPendentes, sqlTitularDoAdmin, sqlVinculadosAtivos } from "../usuarios/limite.js";
 
+/**
+ * O dono do espaço: o usuário titular (ou o admin, no espaço do admin). Vinculados não contam.
+ * `"titular"."id"` por extenso pelo mesmo motivo de `listarTitulares`.
+ */
+const sqlDono = sql`(select u.id from usuario u where u.titular_id = "titular"."id" and u.papel in ('titular', 'admin') order by u.criado_em, u.id limit 1)`;
+
+/** Logins com sucesso do dono do espaço (o índice por titular do log atende a consulta). */
+const sqlLoginsDoDono = (campo: ReturnType<typeof sql>) =>
+  sql`(select ${campo} from log l where l.titular_id = "titular"."id" and l.usuario_id = ${sqlDono} and l.acao = 'login.sucesso')`;
+
 /** Escapa os curingas do LIKE para a busca por nome ser literal. */
 const escaparLike = (t: string) => t.replace(/[\\%_]/g, "\\$&");
 
@@ -31,6 +41,12 @@ export async function listarTitulares(
       limiteVinculados: sql<number | null>`case when ${sqlTitularDoAdmin(sql`"titular"."id"`)} then null else "titular"."limite_vinculados" end`,
       vinculadosAtivos: sql<number>`${sqlVinculadosAtivos(sql`"titular"."id"`)}`,
       convitesPendentes: sql<number>`${sqlConvitesPendentes(sql`"titular"."id"`)}`,
+      // Painel do admin: quem é o dono do espaço e como ele usa o sistema.
+      donoId: sql<string | null>`${sqlDono}`,
+      donoEmail: sql<string | null>`(select u.email from usuario u where u.id = ${sqlDono})`,
+      usaDesde: sql<string | null>`(select u.criado_em from usuario u where u.id = ${sqlDono})`,
+      ultimoLogin: sql<string | null>`${sqlLoginsDoDono(sql`max(l.ocorrido_em)`)}`,
+      totalLogins: sql<number>`${sqlLoginsDoDono(sql`count(*)::int`)}`,
     })
     .from(titular)
     .where(o.busca ? ilike(titular.nome, `%${escaparLike(o.busca)}%`) : undefined)
