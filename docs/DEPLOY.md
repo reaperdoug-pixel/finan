@@ -1,0 +1,49 @@
+# Deploy na VPS
+
+Produção em `https://finan.degehub.io` (decisão 39). Ubuntu 24.04, sem Docker: Node, PostgreSQL 16, Caddy e systemd. Feito em 10/12/2026.
+
+## Como está montado
+
+| O quê | Onde |
+|-------|------|
+| Código (clone do repositório, dono root) | `/opt/finan` |
+| Front publicado | `/opt/finan/web/dist`, servido pelo Caddy |
+| API | `finan-api.service` (modelo em `deploy/finan-api.service`), usuário `finan`, só em `127.0.0.1:3000` |
+| Proxy e HTTPS | `/etc/caddy/Caddyfile` (a partir de `deploy/Caddyfile.exemplo`); `/api/*` vai para a API sem o prefixo |
+| Segredos | `/etc/finan/api.env`, `migrate.env`, `limpeza.env`: root, modo 600, lidos só pelo systemd |
+| Banco | `finan`, dono `finan_owner` (migrações e faxina); a API usa `finan_app` |
+| Faxina | `finan-limpeza.timer` (ver `docs/BACKUP.md`) |
+| Firewall | Firewall da Hostinger e `ufw`: 80 e 443 abertos; SSH só por chave e só da faixa do administrador. Postgres não escuta fora de localhost |
+
+`api.env` traz `NODE_ENV=production` (cookie `Secure` com prefixo `__Host-`), `APP_ORIGIN=https://finan.degehub.io` e `TRUST_PROXY` vazio (Caddy na mesma máquina). As senhas do banco e o `SESSION_SECRET` foram gerados na própria VPS com `openssl rand` e não existem fora dela.
+
+## Atualizar para uma nova versão
+
+Rode na VPS, como root, depois de lint, tipos e testes passarem localmente:
+
+```bash
+cd /opt/finan
+git fetch && git checkout <commit>
+npm ci --no-audit --no-fund
+npm run build -w web
+set -a; . /etc/finan/migrate.env; set +a
+(cd api && npx tsx src/db/migrate.ts)     # aplica migrações e reaplica permissões
+systemctl restart finan-api
+```
+
+Confira em seguida: `systemctl is-active finan-api`, a página abre e `GET /api/auth/me` responde 401 sem sessão.
+
+Se o modelo de unidade ou o Caddyfile mudarem no repositório, copie para `/etc/systemd/system/` ou `/etc/caddy/`, rode `systemctl daemon-reload` ou `caddy validate` e reinicie o serviço.
+
+## Primeiro administrador
+
+Uma vez só, no terminal da VPS (a senha é pedida sem aparecer):
+
+```bash
+cd /opt/finan/api && sudo -u finan env $(cat /etc/finan/api.env | xargs) /opt/finan/node_modules/.bin/tsx src/cli/criar-admin.ts
+```
+
+## Pendente
+
+- Backup externo e teste de restauração (tarefa 16, `docs/BACKUP.md`). Obrigatório antes de convidar alguém.
+- Desligar o login do root por senha no SSH (hoje o acesso usado é por chave).

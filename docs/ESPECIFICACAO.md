@@ -117,4 +117,4 @@ Isolamento entre titulares, permissões por módulo, regra de inativação, reau
 - Limite de usuários vinculados por titular: sem limite na v1.
 - Saldo da conta = saldo inicial + realizados (previstos não contam).
 - Edição de lançamento realizado de mês passado é permitida (e registrada no log).
-- Hospedagem: sistema operacional, RAM, domínio e backup offsite a definir quando o MCP da Hostinger estiver ativo.
+- Hospedagem: VPS Hostinger com Ubuntu 24.04 em `finan.degehub.io` (decisão 39). Backup offsite ainda a definir.

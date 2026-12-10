@@ -20,7 +20,7 @@ Cada tarefa só está pronta quando cumprir seu critério e passar lint, tipos e
 | 12 | Tela de inativos e reativação | Usuário reativa os próprios; admin reativa tudo. **Concluída** (9 testes em `api/src/inativos/`; as 3 rotas admin de reativar entram na bateria de `reautenticacao.test.ts`). Entregou `GET /inativos`, `GET /admin/inativos` e `POST /admin/{lancamentos,categorias,contas}/:id/reativar` (senha; log no titular afetado). Titular/vinculado reativam os próprios pelas rotas das tarefas 9–11. A tela React fica na tarefa 13 (precisa de login e layout). |
 | 13 | Front: login, lançamentos, categorias, contas, inativos, usuários/permissões, log (mobile-first) | Fluxos principais passam no Playwright; nada sensível no bundle. **Concluída** (2 testes Playwright em `e2e/fluxos.spec.ts`: login recusado/aceito, conta, lançamento, inativar e reativar; 5 testes Vitest no `web/`, incluindo varredura do bundle). Telas: login, convite, redefinição, lançamentos, categorias, contas, inativos, pessoas, log e titulares. CSRF só em memória; sessão só no cookie. |
 | 14 | Isolamento entre titulares | Teste tenta acessar dado de outro titular em todos os endpoints e falha. **Concluída** (34 testes em `api/src/isolamento/isolamento.test.ts`: catálogo fecha as rotas da API; sem sessão 401; titular/vinculado/admin nas rotas comuns não lêem nem alteram a casa alheia; listas e FKs não vazam). |
-| 15 | Deploy na VPS (Node, Postgres, Caddy, systemd, HTTPS) | Sistema acessível por domínio com HTTPS |
+| 15 | Deploy na VPS (Node, Postgres, Caddy, systemd, HTTPS) | Sistema acessível por domínio com HTTPS. **Concluída** em 10/12/2026: no ar em `https://finan.degehub.io` (Let's Encrypt, CSP e HSTS do Caddy, API só em loopback, Postgres fechado para fora). Passo a passo e atualização em `docs/DEPLOY.md`; decisão 39. Falta criar o primeiro admin na VPS (`admin:criar`). |
 | 16 | Backup diário, retenção de 14 dias e cópia externa criptografada | Restauração testada com sucesso. **Scripts prontos** em `deploy/` (ver `docs/BACKUP.md`); falta instalar na VPS, definir o destino externo e testar a restauração completa. |
 
 ## Fora desta fase
@@ -37,4 +37,4 @@ Antecipados por decisão do produto em 13/11/2026 (decisões 27 e 28): o painel 
 
 ## Dependências abertas
 
-Tarefas 15 e 16 dependem dos dados da VPS e do destino do backup externo (ver `DECISOES.md`).
+Tarefa 16 depende do destino do backup externo (ver `DECISOES.md`). Não convidar ninguém antes de a restauração ser testada.

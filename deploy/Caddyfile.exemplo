@@ -29,7 +29,7 @@ finan.exemplo.com.br {
 	}
 
 	handle {
-		root * /srv/finan/web/dist
+		root * /opt/finan/web/dist
 		try_files {path} /index.html
 		file_server
 	}

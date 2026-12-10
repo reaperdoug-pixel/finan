@@ -1,0 +1,26 @@
+[Unit]
+Description=API do FINAN
+After=network.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/finan/api.env
+WorkingDirectory=/opt/finan/api
+ExecStart=/opt/finan/node_modules/.bin/tsx src/server.ts
+User=finan
+Group=finan
+Restart=on-failure
+RestartSec=3
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+Environment=HOME=/tmp
+
+[Install]
+WantedBy=multi-user.target
