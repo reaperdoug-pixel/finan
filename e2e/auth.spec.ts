@@ -35,8 +35,24 @@ test.describe("autenticação", () => {
   });
 
   test("sessão revogada mostra o aviso e redireciona ao login", async ({ page }) => {
+    // Conta as chamadas à API em andamento: o Painel faz mais de uma ao abrir, e se uma
+    // delas ainda estiver em voo ao revogar, o 401 chega antes do clique e o link some.
+    let emVoo = 0;
+    const daApi = (url: string) => new URL(url).pathname.startsWith("/api/");
+    page.on("request", (r) => {
+      if (daApi(r.url())) emVoo++;
+    });
+    const terminou = (url: string) => {
+      if (daApi(url)) emVoo--;
+    };
+    page.on("requestfinished", (r) => terminou(r.url()));
+    page.on("requestfailed", (r) => terminou(r.url()));
+
+    const dadosDoPainel = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/painel");
     await entrar(page);
     await expect(page.getByRole("heading", { name: "Painel" })).toBeVisible();
+    await dadosDoPainel;
+    await expect.poll(() => emVoo).toBe(0);
     const n = await revogarSessoesDoEmail(E2E_EMAIL);
     expect(n).toBeGreaterThan(0);
     await page.getByRole("link", { name: "Lançamentos" }).click();
