@@ -206,7 +206,8 @@ export async function listarLancamentos(
     .select()
     .from(lancamento)
     .where(where)
-    .orderBy(desc(lancamento.data), desc(lancamento.id))
+    // No mesmo dia, o mais recente primeiro; o id só desempata (é aleatório).
+    .orderBy(desc(lancamento.data), desc(lancamento.criadoEm), desc(lancamento.id))
     .limit(f.limite)
     .offset((f.pagina - 1) * f.limite);
 

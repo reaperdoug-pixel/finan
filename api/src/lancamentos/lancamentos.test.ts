@@ -393,6 +393,27 @@ describe("listar e filtros", () => {
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual({ erro: "Parâmetros inválidos" });
   });
+
+  it("no mesmo dia, o lançamento criado por último vem primeiro", async () => {
+    const t = await entrar(env, { papel: "titular" });
+    const { cat, conta } = await folhaEConta(t);
+    // Oito no mesmo dia: se a ordem dependesse do id (aleatório), acertar seria 1 em 40.320.
+    const criados: string[] = [];
+    for (let i = 0; i < 8; i++) {
+      const l = await criar(t, {
+        categoriaId: cat.id,
+        contaId: conta.id,
+        valor: 100,
+        data: "2026-10-07",
+        descricao: `Ordem ${i}`,
+      });
+      criados.push(l.id);
+    }
+    const res = await listar(t, `?contaId=${conta.id}&mes=2026-10`);
+    expect(res.statusCode, res.body).toBe(200);
+    const ids = (res.json() as { lancamentos: Lanc[] }).lancamentos.map((l) => l.id);
+    expect(ids).toEqual([...criados].reverse());
+  });
 });
 
 describe("alterar lançamento", () => {
