@@ -43,14 +43,14 @@ export function rotasAdmin(app: FastifyInstance, cfg: AuthConfig): void {
   const { db } = cfg;
 
   app.get("/admin/titulares", async (req, reply) => {
-    if (!exigirAdmin(req, reply)) return;
+    if (!exigirAdmin(req, reply)) return reply;
     const q = consultaTitulares.safeParse(req.query);
     if (!q.success) return reply.code(400).send({ erro: "Parâmetros inválidos" });
     return listarTitulares(db, q.data);
   });
 
   app.post("/admin/titulares/:id/inativar", async (req, reply) => {
-    if (!exigirAdmin(req, reply)) return;
+    if (!exigirAdmin(req, reply)) return reply;
     const p = paramsId.safeParse(req.params);
     if (!p.success) return reply.code(404).send({ erro: "Titular não encontrado" });
 
@@ -67,7 +67,7 @@ export function rotasAdmin(app: FastifyInstance, cfg: AuthConfig): void {
     }
     if (!alvo.ativo) return reply.code(409).send({ erro: "O titular já está inativo" });
 
-    if (!(await confirmarSenha(db, req, reply, senhaDoCorpo(req.body)))) return;
+    if (!(await confirmarSenha(db, req, reply, senhaDoCorpo(req.body)))) return reply;
 
     const feito = await inativarTitular(db, {
       titularId: alvo.id,
@@ -79,7 +79,7 @@ export function rotasAdmin(app: FastifyInstance, cfg: AuthConfig): void {
   });
 
   app.post("/admin/titulares/:id/reativar", async (req, reply) => {
-    if (!exigirAdmin(req, reply)) return;
+    if (!exigirAdmin(req, reply)) return reply;
     const p = paramsId.safeParse(req.params);
     if (!p.success) return reply.code(404).send({ erro: "Titular não encontrado" });
 
@@ -91,7 +91,7 @@ export function rotasAdmin(app: FastifyInstance, cfg: AuthConfig): void {
     if (!alvo) return reply.code(404).send({ erro: "Titular não encontrado" });
     if (alvo.ativo) return reply.code(409).send({ erro: "O titular já está ativo" });
 
-    if (!(await confirmarSenha(db, req, reply, senhaDoCorpo(req.body)))) return;
+    if (!(await confirmarSenha(db, req, reply, senhaDoCorpo(req.body)))) return reply;
 
     const feito = await reativarTitular(db, {
       titularId: alvo.id,
@@ -104,7 +104,7 @@ export function rotasAdmin(app: FastifyInstance, cfg: AuthConfig): void {
 
   // Decisão 40: quantos acessos (vinculados) o titular pode liberar. Só o admin, com senha.
   app.put("/admin/titulares/:id/limite", async (req, reply) => {
-    if (!exigirAdmin(req, reply)) return;
+    if (!exigirAdmin(req, reply)) return reply;
     const p = paramsId.safeParse(req.params);
     if (!p.success) return reply.code(404).send({ erro: "Titular não encontrado" });
     const corpo = corpoLimite.safeParse(req.body);
@@ -122,7 +122,7 @@ export function rotasAdmin(app: FastifyInstance, cfg: AuthConfig): void {
       return reply.code(400).send({ erro: "O titular do administrador não tem limite de acessos" });
     }
 
-    if (!(await confirmarSenha(db, req, reply, senhaDoCorpo(req.body)))) return;
+    if (!(await confirmarSenha(db, req, reply, senhaDoCorpo(req.body)))) return reply;
 
     const feito = await definirLimiteVinculados(db, {
       titularId: alvo.id,
@@ -136,11 +136,11 @@ export function rotasAdmin(app: FastifyInstance, cfg: AuthConfig): void {
 
   // Convites de titular (e de qualquer vinculado) que ainda não foram usados.
   app.post("/admin/convites/:id/revogar", async (req, reply) => {
-    if (!exigirAdmin(req, reply)) return;
+    if (!exigirAdmin(req, reply)) return reply;
     const p = paramsId.safeParse(req.params);
     if (!p.success) return reply.code(404).send({ erro: MENSAGEM_REVOGACAO.nao_encontrado });
 
-    if (!(await confirmarSenha(db, req, reply, senhaDoCorpo(req.body)))) return;
+    if (!(await confirmarSenha(db, req, reply, senhaDoCorpo(req.body)))) return reply;
 
     const r = await revogarConvite(db, {
       conviteId: p.data.id,

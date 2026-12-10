@@ -78,7 +78,7 @@ export function rotasContatos(app: FastifyInstance, cfg: AuthConfig): void {
   const { db } = cfg;
 
   app.get("/contatos", async (req, reply) => {
-    if (!exigirPermissao(req, reply, "contatos", "ver")) return;
+    if (!exigirPermissao(req, reply, "contatos", "ver")) return reply;
     const q = consultaLista.safeParse(req.query);
     if (!q.success) return reply.code(400).send({ erro: "Parâmetros inválidos" });
     const contatos = await listarContatos(
@@ -90,7 +90,7 @@ export function rotasContatos(app: FastifyInstance, cfg: AuthConfig): void {
   });
 
   app.post("/contatos", async (req, reply) => {
-    if (!exigirPermissao(req, reply, "contatos", "cadastrar")) return;
+    if (!exigirPermissao(req, reply, "contatos", "cadastrar")) return reply;
     const corpo = corpoCriar.safeParse(req.body);
     if (!corpo.success) {
       return reply.code(400).send({ erro: corpo.error.issues[0]?.message ?? "Dados inválidos" });
@@ -109,7 +109,7 @@ export function rotasContatos(app: FastifyInstance, cfg: AuthConfig): void {
   });
 
   app.patch("/contatos/:id", async (req, reply) => {
-    if (!exigirPermissao(req, reply, "contatos", "alterar")) return;
+    if (!exigirPermissao(req, reply, "contatos", "alterar")) return reply;
     const p = params.safeParse(req.params);
     if (!p.success) return reply.code(404).send({ erro: "Contato não encontrado" });
     const corpo = corpoAlterar.safeParse(req.body);
@@ -134,11 +134,11 @@ export function rotasContatos(app: FastifyInstance, cfg: AuthConfig): void {
 
   for (const acao of ["inativar", "reativar"] as const) {
     app.post(`/contatos/:id/${acao}`, async (req, reply) => {
-      if (!exigirPermissao(req, reply, "contatos", "excluir")) return;
+      if (!exigirPermissao(req, reply, "contatos", "excluir")) return reply;
       const p = params.safeParse(req.params);
       if (!p.success) return reply.code(404).send({ erro: "Contato não encontrado" });
       const senha = (req.body as { senha?: unknown } | null)?.senha;
-      if (!(await confirmarSenha(db, req, reply, senha))) return;
+      if (!(await confirmarSenha(db, req, reply, senha))) return reply;
 
       const ctx = {
         titularId: req.sessao.usuario.titularId,

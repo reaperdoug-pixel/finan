@@ -18,11 +18,11 @@ export function rotasTrocarSenha(app: FastifyInstance, cfg: AuthConfig): void {
   const { db } = cfg;
 
   app.post("/auth/senha", async (req, reply) => {
-    if (!exigirLogin(req, reply)) return;
+    if (!exigirLogin(req, reply)) return reply;
     const corpo = corpoTroca.safeParse(req.body);
     if (!corpo.success) return reply.code(400).send({ erro: "Informe a nova senha" });
 
-    if (!(await confirmarSenha(db, req, reply, senhaDoCorpo(req.body)))) return;
+    if (!(await confirmarSenha(db, req, reply, senhaDoCorpo(req.body)))) return reply;
 
     const { novaSenha } = corpo.data;
     const erroSenha = validarSenha(novaSenha);

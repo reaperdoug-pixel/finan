@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Writable } from "node:stream";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   chamar,
   contar,
@@ -19,11 +20,31 @@ import { MODULOS } from "./permissoes.js";
 
 let env: Ambiente;
 
+// Aviso ou erro no log do servidor. Quando confirmarSenha ou um guarda já respondeu, a rota precisa
+// devolver o reply; se sair com `return;` o Fastify responde de novo e loga ERR_HTTP_HEADERS_SENT.
+let avisosNoLog: string[] = [];
+const logDoServidor = new Writable({
+  write(chunk: Buffer, _enc, cb) {
+    for (const linha of chunk.toString("utf8").split("\n")) {
+      if (!linha.trim()) continue;
+      const l = JSON.parse(linha) as { level: number; msg?: string; err?: { code?: string } };
+      if (l.level >= 40) avisosNoLog.push(`${l.msg ?? ""} ${l.err?.code ?? ""}`.trim());
+    }
+    cb();
+  },
+});
+
 beforeAll(async () => {
-  env = await criarAmbiente(71);
+  env = await criarAmbiente(71, { stream: logDoServidor, nivel: "warn" });
 });
 afterAll(async () => {
   await env.fechar();
+});
+afterEach(async () => {
+  await new Promise((r) => setImmediate(r));
+  const vistos = avisosNoLog;
+  avisosNoLog = [];
+  expect(vistos, "a rota respondeu duas vezes").toEqual([]);
 });
 
 interface Preparado {

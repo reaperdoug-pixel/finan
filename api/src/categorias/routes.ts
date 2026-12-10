@@ -65,7 +65,7 @@ export function rotasCategorias(app: FastifyInstance, cfg: AuthConfig): void {
   const { db } = cfg;
 
   app.get("/categorias", async (req, reply) => {
-    if (!exigirPermissao(req, reply, "categorias", "ver")) return;
+    if (!exigirPermissao(req, reply, "categorias", "ver")) return reply;
     const q = consultaLista.safeParse(req.query);
     if (!q.success) return reply.code(400).send({ erro: "Parâmetros inválidos" });
     const linhas = await listarCategorias(
@@ -77,7 +77,7 @@ export function rotasCategorias(app: FastifyInstance, cfg: AuthConfig): void {
   });
 
   app.post("/categorias", async (req, reply) => {
-    if (!exigirPermissao(req, reply, "categorias", "cadastrar")) return;
+    if (!exigirPermissao(req, reply, "categorias", "cadastrar")) return reply;
     const corpo = corpoCriar.safeParse(req.body);
     if (!corpo.success) {
       return reply.code(400).send({ erro: corpo.error.issues[0]?.message ?? "Dados inválidos" });
@@ -96,7 +96,7 @@ export function rotasCategorias(app: FastifyInstance, cfg: AuthConfig): void {
   });
 
   app.patch("/categorias/:id", async (req, reply) => {
-    if (!exigirPermissao(req, reply, "categorias", "alterar")) return;
+    if (!exigirPermissao(req, reply, "categorias", "alterar")) return reply;
     const p = params.safeParse(req.params);
     if (!p.success) return reply.code(404).send({ erro: "Categoria não encontrada" });
     const corpo = corpoAlterar.safeParse(req.body);
@@ -121,11 +121,11 @@ export function rotasCategorias(app: FastifyInstance, cfg: AuthConfig): void {
   // Inativar e reativar: permissão `excluir` do módulo + senha de quem opera.
   for (const acao of ["inativar", "reativar"] as const) {
     app.post(`/categorias/:id/${acao}`, async (req, reply) => {
-      if (!exigirPermissao(req, reply, "categorias", "excluir")) return;
+      if (!exigirPermissao(req, reply, "categorias", "excluir")) return reply;
       const p = params.safeParse(req.params);
       if (!p.success) return reply.code(404).send({ erro: "Categoria não encontrada" });
       const senha = (req.body as { senha?: unknown } | null)?.senha;
-      if (!(await confirmarSenha(db, req, reply, senha))) return;
+      if (!(await confirmarSenha(db, req, reply, senha))) return reply;
 
       const ctx = {
         titularId: req.sessao.usuario.titularId,

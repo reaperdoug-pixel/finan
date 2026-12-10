@@ -31,7 +31,7 @@ export function rotasRedefinicao(app: FastifyInstance, cfg: AuthConfig): void {
   const { db, segredoSessao } = cfg;
 
   app.post("/admin/usuarios/:id/redefinicao", async (req, reply) => {
-    if (!exigirAdmin(req, reply)) return;
+    if (!exigirAdmin(req, reply)) return reply;
     const p = paramsId.safeParse(req.params);
     if (!p.success) return reply.code(404).send({ erro: "Usuário não encontrado" });
 
@@ -42,7 +42,7 @@ export function rotasRedefinicao(app: FastifyInstance, cfg: AuthConfig): void {
       .limit(1);
     if (!alvo) return reply.code(404).send({ erro: "Usuário não encontrado" });
 
-    if (!(await confirmarSenha(db, req, reply, senhaDoCorpo(req.body)))) return;
+    if (!(await confirmarSenha(db, req, reply, senhaDoCorpo(req.body)))) return reply;
 
     try {
       const nova = await criarRedefinicao(db, segredoSessao, {

@@ -44,7 +44,7 @@ export function rotasAuditoria(app: FastifyInstance, cfg: AuthConfig): void {
   const { db } = cfg;
 
   app.get("/log", async (req, reply) => {
-    if (!exigirPermissao(req, reply, "log", "ver")) return;
+    if (!exigirPermissao(req, reply, "log", "ver")) return reply;
     const q = consulta.safeParse(req.query);
     if (!q.success) return reply.code(400).send({ erro: "Parâmetros inválidos" });
 

@@ -32,7 +32,7 @@ export function rotasConvites(app: FastifyInstance, cfg: AuthConfig): void {
   // --- Administração (só admin) ---
 
   app.post("/admin/convites", async (req, reply) => {
-    if (!exigirAdmin(req, reply)) return;
+    if (!exigirAdmin(req, reply)) return reply;
     const corpo = corpoCriar.safeParse(req.body);
     if (!corpo.success) {
       return reply.code(400).send({ erro: corpo.error.issues[0]?.message ?? "Dados inválidos" });
@@ -62,7 +62,7 @@ export function rotasConvites(app: FastifyInstance, cfg: AuthConfig): void {
   });
 
   app.get("/admin/convites", async (req, reply) => {
-    if (!exigirAdmin(req, reply)) return;
+    if (!exigirAdmin(req, reply)) return reply;
     return { convites: await listarConvites(db) };
   });
 

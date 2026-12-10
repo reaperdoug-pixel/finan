@@ -67,7 +67,7 @@ export function rotasUsuarios(app: FastifyInstance, cfg: AuthConfig): void {
 
   // Convida um usuário vinculado, já com as permissões iniciais. Exige a senha de quem convida.
   app.post("/usuarios/convites", async (req, reply) => {
-    if (!exigirGestor(req, reply)) return;
+    if (!exigirGestor(req, reply)) return reply;
     const corpo = corpoConvidar.safeParse(req.body);
     if (!corpo.success) {
       return reply.code(400).send({ erro: corpo.error.issues[0]?.message ?? "Dados inválidos" });
@@ -76,7 +76,7 @@ export function rotasUsuarios(app: FastifyInstance, cfg: AuthConfig): void {
     if (!perm.ok) return reply.code(400).send({ erro: perm.erro });
 
     const alvo = await resolverTitular(req, reply, corpo.data.titularId);
-    if (!alvo) return;
+    if (!alvo) return reply;
 
     const confirmacao = await reautenticar(db, req.sessao, corpo.data.senha, req.ip);
     if (!confirmacao.ok) return reply.code(confirmacao.status).send({ erro: confirmacao.erro });
@@ -109,11 +109,11 @@ export function rotasUsuarios(app: FastifyInstance, cfg: AuthConfig): void {
 
   // Vinculados do titular (com permissões) e convites pendentes.
   app.get("/usuarios", async (req, reply) => {
-    if (!exigirGestor(req, reply)) return;
+    if (!exigirGestor(req, reply)) return reply;
     const consulta = consultaLista.safeParse(req.query);
     if (!consulta.success) return reply.code(400).send({ erro: "Dados inválidos" });
     const alvo = await resolverTitular(req, reply, consulta.data.titularId);
-    if (!alvo) return;
+    if (!alvo) return reply;
     return {
       usuarios: await listarVinculados(db, alvo.id),
       convitesPendentes: await convitesPendentes(db, alvo.id),
@@ -123,7 +123,7 @@ export function rotasUsuarios(app: FastifyInstance, cfg: AuthConfig): void {
 
   // Troca as permissões de um vinculado. Exige a senha de quem altera.
   app.put("/usuarios/:id/permissoes", async (req, reply) => {
-    if (!exigirGestor(req, reply)) return;
+    if (!exigirGestor(req, reply)) return reply;
     const params = paramsId.safeParse(req.params);
     if (!params.success) return reply.code(404).send({ erro: "Usuário não encontrado" });
 

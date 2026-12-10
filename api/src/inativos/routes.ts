@@ -32,7 +32,7 @@ export function rotasInativos(app: FastifyInstance, cfg: AuthConfig): void {
   const { db } = cfg;
 
   app.get("/inativos", async (req, reply) => {
-    if (!exigirLogin(req, reply)) return;
+    if (!exigirLogin(req, reply)) return reply;
     const s = req.sessao;
     return listarInativos(db, s.usuario.titularId, {
       lancamentos: temPermissao(s, "lancamentos", "ver"),
@@ -44,7 +44,7 @@ export function rotasInativos(app: FastifyInstance, cfg: AuthConfig): void {
   });
 
   app.get("/admin/inativos", async (req, reply) => {
-    if (!exigirAdmin(req, reply)) return;
+    if (!exigirAdmin(req, reply)) return reply;
     const q = consultaAdmin.safeParse(req.query);
     if (!q.success) return reply.code(400).send({ erro: "Parâmetros inválidos" });
     if (!(await titularExiste(db, q.data.titularId))) {
@@ -75,13 +75,13 @@ function registrarReativarAdmin(
   const { db } = cfg;
 
   app.post(`/admin/${caminho}/:id/reativar`, async (req, reply) => {
-    if (!exigirAdmin(req, reply)) return;
+    if (!exigirAdmin(req, reply)) return reply;
     const p = params.safeParse(req.params);
     if (!p.success) return reply.code(404).send({ erro: naoEncontrado });
 
     const titularId = await titularDoRegistro(db, entidade, p.data.id);
     if (!titularId) return reply.code(404).send({ erro: naoEncontrado });
-    if (!(await confirmarSenha(db, req, reply, senhaDoCorpo(req.body)))) return;
+    if (!(await confirmarSenha(db, req, reply, senhaDoCorpo(req.body)))) return reply;
 
     const ctx = { titularId, usuarioId: req.sessao.usuario.id, ip: req.ip };
     try {

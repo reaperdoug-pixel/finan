@@ -72,15 +72,15 @@ export function rotasCicloDeUsuarios(app: FastifyInstance, cfg: AuthConfig): voi
   }
 
   app.post("/usuarios/:id/inativar", async (req, reply) => {
-    if (!exigirGestor(req, reply)) return;
+    if (!exigirGestor(req, reply)) return reply;
     const p = paramsId.safeParse(req.params);
     if (!p.success) return reply.code(404).send({ erro: "Usuário não encontrado" });
 
     const alvo = await carregarAlvo(req, reply, p.data.id, "inativar");
-    if (!alvo) return;
+    if (!alvo) return reply;
     if (!alvo.ativo) return reply.code(409).send({ erro: "O usuário já está inativo" });
 
-    if (!(await confirmarSenha(db, req, reply, senhaDoCorpo(req.body)))) return;
+    if (!(await confirmarSenha(db, req, reply, senhaDoCorpo(req.body)))) return reply;
 
     const feito = await inativarUsuario(db, {
       alvo: { id: alvo.id, titularId: alvo.titularId },
@@ -92,19 +92,19 @@ export function rotasCicloDeUsuarios(app: FastifyInstance, cfg: AuthConfig): voi
   });
 
   app.post("/usuarios/:id/reativar", async (req, reply) => {
-    if (!exigirGestor(req, reply)) return;
+    if (!exigirGestor(req, reply)) return reply;
     const p = paramsId.safeParse(req.params);
     if (!p.success) return reply.code(404).send({ erro: "Usuário não encontrado" });
 
     const alvo = await carregarAlvo(req, reply, p.data.id, "reativar");
-    if (!alvo) return;
+    if (!alvo) return reply;
     if (alvo.ativo) return reply.code(409).send({ erro: "O usuário já está ativo" });
     // Mesma regra dos lançamentos e categorias: não se reativa dentro de algo inativo.
     if (!alvo.titularAtivo) {
       return reply.code(409).send({ erro: "O titular está inativo. Reative o titular primeiro" });
     }
 
-    if (!(await confirmarSenha(db, req, reply, senhaDoCorpo(req.body)))) return;
+    if (!(await confirmarSenha(db, req, reply, senhaDoCorpo(req.body)))) return reply;
 
     const r = await reativarUsuario(db, {
       alvo: { id: alvo.id, titularId: alvo.titularId, papel: alvo.papel },
@@ -118,11 +118,11 @@ export function rotasCicloDeUsuarios(app: FastifyInstance, cfg: AuthConfig): voi
 
   // Titular revoga convites de vinculado do próprio titular; admin revoga qualquer um.
   app.post("/usuarios/convites/:id/revogar", async (req, reply) => {
-    if (!exigirGestor(req, reply)) return;
+    if (!exigirGestor(req, reply)) return reply;
     const p = paramsId.safeParse(req.params);
     if (!p.success) return reply.code(404).send({ erro: MENSAGEM_REVOGACAO.nao_encontrado });
 
-    if (!(await confirmarSenha(db, req, reply, senhaDoCorpo(req.body)))) return;
+    if (!(await confirmarSenha(db, req, reply, senhaDoCorpo(req.body)))) return reply;
 
     const r = await revogarConvite(db, {
       conviteId: p.data.id,

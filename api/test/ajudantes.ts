@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import pg from "pg";
-import { buildApp } from "../src/app.js";
+import { buildApp, type AppConfig } from "../src/app.js";
 import { MODULOS, type Acao } from "../src/auth/permissoes.js";
 import { gerarHash } from "../src/auth/senha.js";
 import { hashDoToken } from "../src/auth/sessao.js";
@@ -37,7 +37,10 @@ export interface Ambiente {
 }
 
 /** `blocoIp` separa os IPs de cada arquivo de teste, para o limite por IP de um não afetar o outro. */
-export async function criarAmbiente(blocoIp: number): Promise<Ambiente> {
+export async function criarAmbiente(
+  blocoIp: number,
+  log?: AppConfig["log"],
+): Promise<Ambiente> {
   loadEnv();
   const appPool = createPool(requireEnv("TEST_DATABASE_URL"));
   const owner = new pg.Pool({ connectionString: requireEnv("TEST_MIGRATE_DATABASE_URL") });
@@ -46,6 +49,7 @@ export async function criarAmbiente(blocoIp: number): Promise<Ambiente> {
     segredoSessao: SEGREDO,
     origemApp: ORIGEM,
     producao: false,
+    log,
   });
   await app.ready();
   let seq = 0;

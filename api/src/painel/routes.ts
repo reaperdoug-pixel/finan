@@ -21,7 +21,7 @@ export function rotasPainel(app: FastifyInstance, cfg: AuthConfig): void {
   const { db } = cfg;
 
   app.get("/painel", async (req, reply) => {
-    if (!exigirPermissao(req, reply, "lancamentos", "ver")) return;
+    if (!exigirPermissao(req, reply, "lancamentos", "ver")) return reply;
     const q = consulta.safeParse(req.query);
     if (!q.success) {
       return reply.code(400).send({ erro: q.error.issues[0]?.message ?? "Parâmetros inválidos" });

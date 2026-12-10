@@ -48,7 +48,12 @@ function iguais(a: string, b: string): boolean {
   return ba.length === bb.length && timingSafeEqual(ba, bb);
 }
 
-/** Responde 401 e devolve false se não houver sessão. Use nas rotas protegidas. */
+/**
+ * Responde 401 e devolve false se não houver sessão. Use nas rotas protegidas assim:
+ * `if (!exigirLogin(req, reply)) return reply;`. Devolver o reply (e não `return;`) evita que o
+ * Fastify tente responder de novo, o que gera ERR_HTTP_HEADERS_SENT no log. Vale para todo guarda
+ * que já responde (exigirAdmin, exigirGestor, exigirPermissao, confirmarSenha).
+ */
 export function exigirLogin(req: FastifyRequest, reply: FastifyReply): req is FastifyRequest & {
   sessao: SessaoAtual;
 } {
@@ -219,7 +224,7 @@ export function rotasAuth(app: FastifyInstance, cfg: AuthConfig): void {
   });
 
   app.get("/auth/me", async (req, reply) => {
-    if (!exigirLogin(req, reply)) return;
+    if (!exigirLogin(req, reply)) return reply;
     return {
       usuario: req.sessao.usuario,
       permissoes: req.sessao.permissoes,
@@ -228,7 +233,7 @@ export function rotasAuth(app: FastifyInstance, cfg: AuthConfig): void {
   });
 
   app.post("/auth/logout", async (req, reply) => {
-    if (!exigirLogin(req, reply)) return;
+    if (!exigirLogin(req, reply)) return reply;
     await revogarSessao(db, req.sessao.sessaoId);
     await registrarLog(db, {
       acao: "logout",
