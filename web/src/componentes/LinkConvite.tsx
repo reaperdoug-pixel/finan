@@ -1,12 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icone } from "./Icones";
 
 /** Exibe link único de convite com botão para copiar para a área de transferência. */
 export function LinkConvite({ link }: { link: string }) {
   const [copiado, setCopiado] = useState(false);
+  const caixa = useRef<HTMLDivElement>(null);
 
+  // A cada link novo: zera o "copiado" e rola até a caixa, que pode estar fora da vista
+  // quando o link é gerado lá embaixo numa lista longa.
   useEffect(() => {
     setCopiado(false);
+    caixa.current?.scrollIntoView?.({ block: "nearest" });
   }, [link]);
 
   useEffect(() => {
@@ -25,7 +29,7 @@ export function LinkConvite({ link }: { link: string }) {
   }
 
   return (
-    <div className="aviso aviso-link" role="status">
+    <div ref={caixa} className="aviso aviso-link" role="status">
       <div>
         <span>Entregue este link uma vez: </span>
         <code>{link}</code>

@@ -30,6 +30,7 @@ export function Titulares() {
     null,
   );
   const [redefinir, setRedefinir] = useState<Titular | null>(null);
+  const [redefinirVinculado, setRedefinirVinculado] = useState<{ id: string; email: string } | null>(null);
   const [cancelar, setCancelar] = useState<ConviteAdmin | null>(null);
   const [reenviar, setReenviar] = useState<ConviteAdmin | null>(null);
 
@@ -127,7 +128,7 @@ export function Titulares() {
             </div>
             {abertos === t.id ? (
               <div className="acessos-titular">
-                <AcessosDoTitular titularId={t.id} />
+                <AcessosDoTitular titularId={t.id} aoRedefinir={setRedefinirVinculado} />
               </div>
             ) : null}
           </li>
@@ -180,6 +181,20 @@ export function Titulares() {
               body: { senha },
             });
             setRedefinir(null);
+            setLink(r.link);
+          }}
+        />
+      ) : null}
+      {redefinirVinculado ? (
+        <DialogoSenha
+          titulo={`Redefinir a senha de ${redefinirVinculado.email}`}
+          aoFechar={() => setRedefinirVinculado(null)}
+          aoConfirmar={async (senha) => {
+            const r = await api<{ link: string }>(
+              `/admin/usuarios/${redefinirVinculado.id}/redefinicao`,
+              { method: "POST", body: { senha } },
+            );
+            setRedefinirVinculado(null);
             setLink(r.link);
           }}
         />
@@ -280,8 +295,14 @@ interface AcessoVinculado {
   permissoes: Permissoes;
 }
 
-/** Quem tem acesso ao espaço do titular e o que cada um pode fazer (só leitura). */
-function AcessosDoTitular({ titularId }: { titularId: string }) {
+/** Quem tem acesso ao espaço do titular, o que cada um pode fazer e a redefinição de senha. */
+function AcessosDoTitular({
+  titularId,
+  aoRedefinir,
+}: {
+  titularId: string;
+  aoRedefinir: (u: { id: string; email: string }) => void;
+}) {
   const [dados, setDados] = useState<{
     usuarios: AcessoVinculado[];
     convitesPendentes: { id: string; email: string; expiraEm: string }[];
@@ -307,6 +328,13 @@ function AcessosDoTitular({ titularId }: { titularId: string }) {
           <span className="meta">
             {u.ativo ? "Ativo" : "Inativo (não conta)"} · {resumoPermissoes(u.permissoes)}
           </span>
+          {u.ativo ? (
+            <div className="acoes">
+              <button type="button" className="btn-sec" onClick={() => aoRedefinir(u)}>
+                Redefinir senha
+              </button>
+            </div>
+          ) : null}
         </li>
       ))}
       {dados.convitesPendentes.map((c) => (

@@ -110,7 +110,7 @@ Só você (admin) vê esta tela.
 - **Convites de titular** mostram um por e-mail, o mais recente, até a pessoa aceitar (aí ela passa para Espaços):
   - **Aguardando aceite**, com a data em que vence, e o botão **Cancelar** (pede a sua senha).
   - **Expirado** ou **Cancelado**, com o botão **Gerar de novo**, que abre o convite já preenchido e mostra um link novo.
-- **Redefinir senha** gera o link de nova senha do titular (veja "Regras dos convites").
+- **Redefinir senha** gera o link de nova senha do titular; dentro de **Acessos**, o mesmo botão aparece para cada vinculado ativo (veja "Regras dos convites").
 - Não existe "Excluir": use **Inativar** (nada se apaga; dá para reativar).
 
 Os titulares ainda não gerenciam os próprios convites: isso está em `docs/PROXIMA-VERSAO.md`.
@@ -132,7 +132,7 @@ Do lado do titular, a tela **Pessoas** mostra "Acessos liberados: X de Y". No li
 - O link vale **7 dias** e só pode ser usado **uma vez**. Venceu, gere outro.
 - O app não envia e-mail de recuperação de senha.
 - **Esqueceu a senha (titular):** em Configurações → **Titulares**, botão **Redefinir senha** na linha do espaço. Pede a sua senha e mostra um link que vale uma vez: envie à pessoa, ela abre e cria a senha nova.
-- **Esqueceu a senha (vinculado):** ainda não há botão na tela; o servidor já aceita a redefinição pelo admin.
+- **Esqueceu a senha (vinculado):** só o admin redefine. No seu espaço, em **Pessoas** → **Redefinir senha**. No espaço de outro titular, em **Titulares** → **Acessos** → **Redefinir senha** ao lado da pessoa. O titular ainda não redefine a senha dos vinculados dele (está em `docs/PROXIMA-VERSAO.md`).
 - **Esqueceu a senha (admin):** pelo comando `npm run admin:redefinir` no servidor (passo a passo em `docs/BACKUP.md`).
 
 ## 6. Log

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, ApiErro } from "../api";
 import { DialogoSenha } from "../componentes/DialogoSenha";
 import { LinkConvite } from "../componentes/LinkConvite";
+import { useMe } from "../sessao";
 import { Modal } from "../componentes/Modal";
 import { ACOES_TELA as ACOES, limiteAtingido, MODULOS_TELA as MODULOS, textoAcessos, type UsoAcessos } from "../acessos";
 import type { Acao, Modulo, Permissoes } from "../tipos";
@@ -35,6 +36,8 @@ function permissoesVazias(): Permissoes {
 }
 
 export function Pessoas() {
+  const { usuario } = useMe();
+  const [redefinir, setRedefinir] = useState<Vinculado | null>(null);
   const [usuarios, setUsuarios] = useState<Vinculado[]>([]);
   const [convites, setConvites] = useState<ConvitePendente[]>([]);
   const [erro, setErro] = useState<string | null>(null);
@@ -104,6 +107,12 @@ export function Pessoas() {
                     <button type="button" className="btn-sec" onClick={() => setEditando(u)}>
                       Permissões
                     </button>
+                    {/* Redefinir senha é só do admin (a API recusa os demais). */}
+                    {usuario.papel === "admin" ? (
+                      <button type="button" className="btn-sec" onClick={() => setRedefinir(u)}>
+                        Redefinir senha
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       className="btn-perigo"
@@ -146,6 +155,20 @@ export function Pessoas() {
           aoSalvo={async () => {
             setEditando(null);
             await carregar();
+          }}
+        />
+      ) : null}
+      {redefinir ? (
+        <DialogoSenha
+          titulo={`Redefinir a senha de ${redefinir.email}`}
+          aoFechar={() => setRedefinir(null)}
+          aoConfirmar={async (senha) => {
+            const r = await api<{ link: string }>(`/admin/usuarios/${redefinir.id}/redefinicao`, {
+              method: "POST",
+              body: { senha },
+            });
+            setRedefinir(null);
+            setLink(r.link);
           }}
         />
       ) : null}
