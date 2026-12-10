@@ -38,7 +38,7 @@ Se o modelo de unidade ou o Caddyfile mudarem no repositório, copie para `/etc/
 
 ## Primeiro administrador
 
-Uma vez só, no terminal da VPS (a senha é pedida sem aparecer):
+**Já criado** em 10/12/2026 (a CLI recusa um segundo admin). Para referência, o comando usado, no terminal da VPS (a senha é pedida sem aparecer):
 
 ```bash
 cd /opt/finan/api && sudo -u finan env $(cat /etc/finan/api.env | xargs) /opt/finan/node_modules/.bin/tsx src/cli/criar-admin.ts
