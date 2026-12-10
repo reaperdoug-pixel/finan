@@ -242,8 +242,8 @@ test.describe("telas", () => {
     await expect(cartao).toHaveCount(1);
     await expect(cartao).toContainText("PJ");
     await expect(cartao).toContainText(cnpj);
-    // Sem dígitos de propósito: com dígitos a tela também compara com os documentos.
-    await busca.fill(`zzz inexistente`);
+    // Letras com dígitos do próprio CNPJ: não é número de documento, então não casa por ele.
+    await busca.fill(`zzz inexistente ${digitos.slice(0, 6)}`);
     await expect(page.getByText("Nenhum contato encontrado com este filtro")).toBeVisible();
   });
 

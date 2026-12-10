@@ -5,6 +5,7 @@ import { api, ApiErro } from "../api";
 import { DialogoSenha } from "../componentes/DialogoSenha";
 import { Icone } from "../componentes/Icones";
 import { Modal } from "../componentes/Modal";
+import { contatoCasaBusca } from "../busca-contatos";
 import { formatarDocumento, rotuloTipo } from "../formato";
 import { useMe } from "../sessao";
 import type { Contato } from "../tipos";
@@ -39,18 +40,12 @@ export function Contatos() {
   const qtdMeDevem = lista.filter((c) => c.aReceber > 0).length;
   const qtdEuDevo = lista.filter((c) => c.aPagar > 0).length;
 
-  const termo = busca.trim().toLowerCase();
-  const termoDigitos = termo.replace(/\D/g, "");
   const filtrados = lista.filter((c) => {
     if (filtro === "me_devem" && c.aReceber <= 0) return false;
     if (filtro === "eu_devo" && c.aPagar <= 0) return false;
     if (filtro === "clientes" && c.papel !== "cliente" && c.papel !== "ambos") return false;
     if (filtro === "fornecedores" && c.papel !== "fornecedor" && c.papel !== "ambos") return false;
-    if (!termo) return true;
-    if (c.nome.toLowerCase().includes(termo)) return true;
-    if (c.observacao?.toLowerCase().includes(termo)) return true;
-    if (termoDigitos && c.documento?.includes(termoDigitos)) return true;
-    return false;
+    return contatoCasaBusca(c, busca);
   });
 
   const abas: Array<{ id: FiltroContato; rotulo: string; qtd?: number }> = [
