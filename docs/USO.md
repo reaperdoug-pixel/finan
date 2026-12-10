@@ -7,7 +7,7 @@ Endereço: `https://finan.degehub.io`. Funciona no navegador do computador e do 
 - Entre com e-mail e senha.
 - A sessão cai depois de **30 minutos sem uso** ou **12 horas** no total. Aí o app volta para o login e, ao entrar de novo, leva você para a tela onde estava.
 - Cinco senhas erradas seguidas bloqueiam o e-mail por 15 minutos.
-- **Alterar senha** e **Sair** ficam no menu, junto do seu nome. Ao trocar a senha, os outros aparelhos em que você está logado são desconectados.
+- **Alterar senha** e **Sair** ficam no pé do menu lateral, junto do seu nome (no alto da tela aparecem como **Senha** e **Sair**). Ao trocar a senha, os outros aparelhos em que você está logado são desconectados.
 
 ## 2. Primeiros passos (na ordem)
 
@@ -59,7 +59,8 @@ Gráficos dos últimos 6 meses, para onde foi e de onde veio o dinheiro, fixas �
 - No FINAN não existe "excluir": existe **Inativar**. O item some das listas e dos totais, mas continua guardado.
 - Inativar e reativar sempre pedem **a sua senha**.
 - Tem ordem: para inativar uma categoria, primeiro inative os lançamentos e as subcategorias dela. Uma conta só é inativada sem lançamentos ativos. Se faltar algo, o app explica o motivo.
-- Para desfazer, abra **Inativos** e use **Reativar**. Um lançamento só volta se a categoria e a conta dele estiverem ativas.
+- Para desfazer, abra **Inativos** e use **Reativar**. Lá aparecem lançamentos, categorias, contas, contatos e usuários inativos. Um lançamento só volta se a categoria e a conta dele estiverem ativas.
+- Vinculados também podem ser reativados direto na tela **Pessoas**. Reativar ocupa de novo uma vaga do limite de acessos.
 
 ## 5. Dar acesso a outras pessoas
 
@@ -105,18 +106,20 @@ Para quem divide as contas com você, um contador ou alguém que só lança desp
 
 Você decide quantas pessoas cada titular pode colocar no espaço dele.
 
-- Em Configurações → **Titulares**, cada espaço mostra quantos acessos usa e o máximo, por exemplo "Sabrina · 2 de 3 acessos". Contam os vinculados ativos mais os convites ainda pendentes.
+- Em Configurações → **Titulares**, cada espaço mostra quantos acessos usa e o máximo, por exemplo "Ativo · 2 de 3 acessos". Contam os vinculados ativos mais os convites ainda pendentes.
 - **Acessos** abre a lista de quem tem acesso àquele espaço, com o que cada um pode fazer, e os convites pendentes.
 - **Limite** muda o máximo (de 0 a 1000) e pede a sua senha. A mudança fica no Log.
 - Baixar o limite não tira ninguém: só impede novos convites e reativações acima dele.
 - O seu próprio espaço (admin) não tem limite.
 
-Do lado do titular, a tela **Pessoas** mostra "X de Y acessos". No limite, o botão **Novo convite** fica desabilitado, com o aviso para pedir mais ao administrador.
+Do lado do titular, a tela **Pessoas** mostra "Acessos liberados: X de Y". No limite, o botão **Novo convite** fica desabilitado, com o aviso para pedir mais ao administrador.
 
 ### Regras dos convites
 
 - O link vale **7 dias** e só pode ser usado **uma vez**. Venceu, gere outro.
-- Esqueceu a senha: só o admin redefine. O app ainda não envia e-mail de recuperação.
+- O app não envia e-mail de recuperação de senha.
+- **Esqueceu a senha (outro usuário):** a redefinição é feita pelo admin, mas **ainda não há botão para isso na tela**. Enquanto isso, a saída é inativar e convidar de novo com outro e-mail, ou pedir a redefinição pelo servidor.
+- **Esqueceu a senha (admin):** pelo comando `npm run admin:redefinir` no servidor (passo a passo em `docs/BACKUP.md`).
 
 ## 6. Log
 
