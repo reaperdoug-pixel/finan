@@ -28,7 +28,8 @@ export type NomeIcone =
   | "olho"
   | "olho-fechado"
   | "casa"
-  | "seta-dir";
+  | "seta-dir"
+  | "email";
 
 const svg = {
   viewBox: "0 0 24 24",
@@ -218,6 +219,13 @@ export function Icone({ nome }: { nome: NomeIcone }) {
         <svg {...svg}>
           <circle cx="11" cy="11" r="6.5" />
           <path d="m16 16 4.5 4.5" />
+        </svg>
+      );
+    case "email":
+      return (
+        <svg {...svg}>
+          <rect x="3" y="5.5" width="18" height="13" rx="2.5" />
+          <path d="m3.5 7 8.5 6 8.5-6" />
         </svg>
       );
     case "olho":

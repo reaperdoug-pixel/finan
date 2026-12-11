@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { Icone } from "./Icones";
+import { MarcaFinan } from "./MarcaFinan";
 import { formatarTelefone, linkWhatsapp, type Suporte } from "../suporte";
 
 // Uma busca por carregamento da página: o contato muda só quando o servidor é reconfigurado.
@@ -30,9 +31,9 @@ export function useSuporte(): Suporte | null {
 const externo = { target: "_blank", rel: "noopener noreferrer" } as const;
 
 /** Balão de conversa com telefone: lê-se "chamar no WhatsApp" sem copiar a marca. */
-function IconeConversa() {
+function IconeConversa({ tamanho = 16 }: { tamanho?: number }) {
   return (
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width={tamanho} height={tamanho} aria-hidden="true">
       <path
         d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"
         fill="none"
@@ -49,51 +50,71 @@ function IconeConversa() {
   );
 }
 
-function iniciais(nome: string): string {
-  const partes = nome.trim().split(/\s+/);
-  const ultima = partes.length > 1 ? partes[partes.length - 1]! : "";
-  return (partes[0]!.charAt(0) + ultima.charAt(0)).toUpperCase();
+/** Quadradinho com a marca do FINAN e o ponto verde do canal: quem atende é o admin do app. */
+function SeloAdmin() {
+  return (
+    <span className="suporte-selo" aria-hidden="true">
+      <MarcaFinan tamanho={30} />
+    </span>
+  );
 }
 
 /**
- * Contato do admin nos pontos em que a pessoa pode travar (login, convite, nova senha,
- * limite de acessos). Mostra uma pessoa, não um link: iniciais, nome e papel, e um botão
- * que abre o WhatsApp com a mensagem pronta. Nas telas públicas vira o rodapé do cartão
- * (`rodape`); dentro do app fica como um bloco solto. Sem contato no servidor, nada aparece.
+ * Contato do admin nos pontos em que a pessoa pode travar (decisão 43). `cartao`: o cartão
+ * de suporte das telas públicas (login, convite, nova senha), abaixo do formulário. Sem
+ * `cartao`: bloco compacto dentro do app (aviso de limite). Sem contato no servidor, nada aparece.
  */
 export function AjudaContato({
   assunto,
-  texto = "Precisa de ajuda?",
-  rodape = false,
+  texto = "Precisa de ajuda com seu acesso?",
+  cartao = false,
 }: {
   assunto?: string;
   texto?: string;
-  rodape?: boolean;
+  cartao?: boolean;
 }) {
   const s = useSuporte();
   if (!s) return null;
   const telefone = formatarTelefone(s.whatsapp);
+  const link = (
+    <a
+      className={cartao ? "suporte-btn" : "ajuda-whats"}
+      href={linkWhatsapp(s, assunto)}
+      aria-label={`${cartao ? "Suporte" : "Abrir"} via WhatsApp com o admin do FINAN, ${telefone}`}
+      {...externo}
+    >
+      <IconeConversa tamanho={cartao ? 20 : 16} />
+      {cartao ? "Suporte via WhatsApp" : "Abrir WhatsApp"}
+    </a>
+  );
+  const quem = (
+    <div className="suporte-quem">
+      <SeloAdmin />
+      <span className="suporte-quem-txt">
+        <strong>Admin do FINAN</strong>
+        <span className="suporte-tel">{telefone}</span>
+      </span>
+    </div>
+  );
+
+  if (!cartao) {
+    return (
+      <section className="ajuda" aria-label="Ajuda">
+        <p className="ajuda-pergunta">{texto}</p>
+        <div className="ajuda-pessoa">
+          {quem}
+          {link}
+        </div>
+      </section>
+    );
+  }
   return (
-    <section className={`ajuda${rodape ? " ajuda-rodape" : ""}`} aria-label="Ajuda">
-      <p className="ajuda-pergunta">{texto}</p>
-      <div className="ajuda-pessoa">
-        <span className="ajuda-avatar" aria-hidden="true">
-          {iniciais(s.nome)}
-        </span>
-        <span className="ajuda-quem">
-          <strong>{s.nome}</strong>
-          <span>Administrador</span>
-        </span>
-        <a
-          className="ajuda-whats"
-          href={linkWhatsapp(s, assunto)}
-          title={`WhatsApp ${telefone}`}
-          aria-label={`Abrir WhatsApp com ${s.nome}, ${telefone}`}
-          {...externo}
-        >
-          <IconeConversa />
-          Abrir WhatsApp
-        </a>
+    <section className="suporte" aria-label="Suporte">
+      {quem}
+      <div className="suporte-caixa">
+        <p className="suporte-pergunta">{texto}</p>
+        {link}
+        <span className="suporte-chip">Resposta rápida</span>
       </div>
     </section>
   );

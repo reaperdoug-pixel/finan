@@ -30,46 +30,54 @@ export function Convite() {
 
   return (
     <div className="login">
-      <form className="caixa" onSubmit={(e) => void enviar(e)}>
-        <h1 className="marca">
-          <MarcaFinan tamanho={46} />
-          <NomeFinan altura={22} />
-        </h1>
-        <h2>Convite</h2>
-        {ok ? (
-          <p>
-            Conta criada. <Link to="/login">Entrar</Link>
-          </p>
-        ) : (
-          <>
-            {info ? (
-              <p className="meta">
-                {info.email} · {info.nomeTitular}
-              </p>
-            ) : null}
-            <label>
-              Escolha uma senha
-              <input
-                type="password"
-                autoComplete="new-password"
-                value={senha}
-                onChange={(e) => setSenha(e.target.value)}
-                minLength={10}
-                required
-              />
-            </label>
-            {erro ? <p className="erro">{erro}</p> : null}
-            <button type="submit" className="btn" disabled={!info}>
-              Criar conta
-            </button>
-            <AjudaContato
-              rodape
-              texto={erro ? "O link não funcionou?" : "Precisa de ajuda?"}
-              assunto="problema com o link do convite"
-            />
-          </>
-        )}
-      </form>
+      <div className="login-coluna">
+        <header className="login-topo">
+          <h1 className="marca">
+            <MarcaFinan tamanho={56} />
+            <NomeFinan altura={26} />
+          </h1>
+          <p className="login-lema">Controle de receitas, despesas e contas</p>
+        </header>
+        <form className="caixa" onSubmit={(e) => void enviar(e)}>
+          <h2>Convite</h2>
+          {ok ? (
+            <p>
+              Conta criada. <Link to="/login">Entrar</Link>
+            </p>
+          ) : (
+            <>
+              {info ? (
+                <p className="meta">
+                  {info.email} · {info.nomeTitular}
+                </p>
+              ) : null}
+              <label>
+                Escolha uma senha
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={senha}
+                  onChange={(e) => setSenha(e.target.value)}
+                  minLength={10}
+                  required
+                />
+              </label>
+              {erro ? <p className="erro">{erro}</p> : null}
+              <button type="submit" className="btn" disabled={!info}>
+                Criar conta
+              </button>
+
+            </>
+          )}
+        </form>
+        {!ok ? (
+          <AjudaContato
+            cartao
+            texto={erro ? "O link não funcionou?" : "Precisa de ajuda com seu acesso?"}
+            assunto="problema com o link do convite"
+          />
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -100,42 +108,50 @@ export function Redefinicao() {
 
   return (
     <div className="login">
-      <form className="caixa" onSubmit={(e) => void enviar(e)}>
-        <h1 className="marca">
-          <MarcaFinan tamanho={46} />
-          <NomeFinan altura={22} />
-        </h1>
-        <h2>Nova senha</h2>
-        {ok ? (
-          <p>
-            Senha definida. <Link to="/login">Entrar</Link>
-          </p>
-        ) : (
-          <>
-            {info ? <p className="meta">{info.email}</p> : null}
-            <label>
-              Nova senha
-              <input
-                type="password"
-                autoComplete="new-password"
-                value={senha}
-                onChange={(e) => setSenha(e.target.value)}
-                minLength={10}
-                required
-              />
-            </label>
-            {erro ? <p className="erro">{erro}</p> : null}
-            <button type="submit" className="btn" disabled={!info}>
-              Salvar senha
-            </button>
-            <AjudaContato
-              rodape
-              texto={erro ? "O link não funcionou?" : "Precisa de ajuda?"}
-              assunto="problema com o link de nova senha"
-            />
-          </>
-        )}
-      </form>
+      <div className="login-coluna">
+        <header className="login-topo">
+          <h1 className="marca">
+            <MarcaFinan tamanho={56} />
+            <NomeFinan altura={26} />
+          </h1>
+          <p className="login-lema">Controle de receitas, despesas e contas</p>
+        </header>
+        <form className="caixa" onSubmit={(e) => void enviar(e)}>
+          <h2>Nova senha</h2>
+          {ok ? (
+            <p>
+              Senha definida. <Link to="/login">Entrar</Link>
+            </p>
+          ) : (
+            <>
+              {info ? <p className="meta">{info.email}</p> : null}
+              <label>
+                Nova senha
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={senha}
+                  onChange={(e) => setSenha(e.target.value)}
+                  minLength={10}
+                  required
+                />
+              </label>
+              {erro ? <p className="erro">{erro}</p> : null}
+              <button type="submit" className="btn" disabled={!info}>
+                Salvar senha
+              </button>
+
+            </>
+          )}
+        </form>
+        {!ok ? (
+          <AjudaContato
+            cartao
+            texto={erro ? "O link não funcionou?" : "Precisa de ajuda com seu acesso?"}
+            assunto="problema com o link de nova senha"
+          />
+        ) : null}
+      </div>
     </div>
   );
 }
