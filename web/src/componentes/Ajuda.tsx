@@ -109,7 +109,6 @@ export function AjudaContato({
   }
   return (
     <section className="suporte" aria-label="Suporte">
-      {quem}
       <div className="suporte-caixa">
         <p className="suporte-pergunta">{texto}</p>
         {link}

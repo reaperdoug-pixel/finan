@@ -14,7 +14,7 @@ Endereço: `https://finan.degehub.io`. Funciona no navegador do computador e do 
 
 Em **todas as telas** há um botão pequeno e redondo com o símbolo do WhatsApp: no canto de baixo à direita (no celular, dentro do app, fica à esquerda, acima da barra de baixo, para não cobrir o **+**). Ele abre a conversa com o **Suporte**, já com uma mensagem escrita. É só tocar e enviar.
 
-Nos pontos em que a pessoa pode travar aparece também o cartão **Suporte**, com o telefone e o botão **Suporte via WhatsApp**:
+Nos pontos em que a pessoa pode travar aparece também um cartão com a pergunta do momento, o botão **Suporte via WhatsApp** e o selo "Resposta rápida":
 
 | Onde aparece | Texto na tela | Mensagem que já vai escrita |
 |--------------|---------------|-----------------------------|

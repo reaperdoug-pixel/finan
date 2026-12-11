@@ -2597,7 +2597,16 @@ button:focus-visible, a:focus-visible {
 .login-entrar-seta svg { width: 20px; height: 20px; stroke-width: 2; }
 
 /* Cartão de suporte */
-.suporte { display: grid; gap: 16px; padding: 18px; }
+/* Só a caixa verde: pergunta, botão e selo (sem cartão por fora). */
+.suporte {
+  display: grid;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 .suporte-quem { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .suporte-selo {
   position: relative;
@@ -2628,10 +2637,13 @@ button:focus-visible, a:focus-visible {
   display: grid;
   justify-items: center;
   gap: 12px;
-  padding: 18px 16px 16px;
+  padding: 20px 18px 18px;
   border: 1px solid rgba(16, 185, 129, 0.35);
-  border-radius: 14px;
-  background: linear-gradient(180deg, rgba(16, 185, 129, 0.11), rgba(16, 185, 129, 0.03));
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.12), rgba(16, 185, 129, 0.04)), var(--pub-vidro);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 24px 60px -28px rgba(0, 0, 0, 0.7);
   text-align: center;
 }
 .suporte-pergunta { margin: 0; color: var(--tinta); font-size: 1.0625rem; font-weight: 600; }
