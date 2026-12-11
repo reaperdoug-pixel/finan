@@ -63,6 +63,7 @@ export function Convite() {
               Criar conta
             </button>
             <AjudaContato
+              rodape
               texto={erro ? "O link não funcionou?" : "Precisa de ajuda?"}
               assunto="problema com o link do convite"
             />
@@ -128,6 +129,7 @@ export function Redefinicao() {
               Salvar senha
             </button>
             <AjudaContato
+              rodape
               texto={erro ? "O link não funcionou?" : "Precisa de ajuda?"}
               assunto="problema com o link de nova senha"
             />

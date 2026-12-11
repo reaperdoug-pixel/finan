@@ -98,6 +98,7 @@ export function Login() {
           Entrar
         </button>
         <AjudaContato
+          rodape
           texto={erro ? "Não consegue entrar?" : "Precisa de ajuda?"}
           assunto="não consigo entrar"
         />

@@ -2413,4 +2413,82 @@ button:focus-visible, a:focus-visible {
 @media (min-width: 800px) {
   .cabeca-ajuda { display: inline; }
 }
-.ajuda-contato { margin-top: 4px; }
+.ajuda { display: grid; gap: 12px; container-type: inline-size; }
+/* Dentro do app: bloco solto, com a largura do conteúdo. */
+.ajuda:not(.ajuda-rodape) {
+  max-width: 30rem;
+  margin: 4px 0 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-ctrl);
+  background: var(--superficie);
+}
+/* Telas públicas: rodapé do cartão, encostado nas bordas dele. */
+.ajuda-rodape {
+  margin: 4px -24px -24px;
+  padding: 16px 24px 20px;
+  border-top: 1px solid var(--linha);
+  border-radius: 0 0 calc(var(--raio) - 1px) calc(var(--raio) - 1px);
+  background: var(--lateral);
+}
+.ajuda-pergunta { margin: 0; font-size: 0.8125rem; color: var(--apagado); }
+.ajuda-pessoa { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.ajuda-avatar {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--acento-fraco);
+  color: var(--acento);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+/* Pontinho do canal: o único verde do bloco. */
+.ajuda-avatar::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #25d366;
+  box-shadow: 0 0 0 2.5px var(--lateral);
+}
+.ajuda:not(.ajuda-rodape) .ajuda-avatar::after { box-shadow: 0 0 0 2.5px var(--superficie); }
+.ajuda-quem { display: grid; gap: 1px; min-width: 0; }
+.ajuda-quem strong { font-size: 0.9375rem; font-weight: 600; color: var(--tinta); white-space: nowrap; }
+.ajuda-quem span { font-size: 0.8125rem; color: var(--apagado); }
+.ajuda-whats {
+  margin-left: auto;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--linha-forte);
+  border-radius: 999px;
+  color: var(--tinta);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.16s var(--ease-out), background-color 0.16s var(--ease-out), transform 0.12s var(--ease-out);
+}
+.ajuda-whats svg { color: #25d366; }
+.ajuda-whats:hover { border-color: rgba(37, 211, 102, 0.55); background: rgba(37, 211, 102, 0.08); }
+.ajuda-whats:active { transform: scale(0.97); }
+.ajuda-whats:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+/* Pouco espaço (o cartão do login, o celular): o botão desce e ocupa a linha toda, com toque largo. */
+@container (max-width: 25rem) {
+  .ajuda-whats { margin-left: 0; width: 100%; justify-content: center; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ajuda-whats { transition: none; }
+  .ajuda-whats:active { transform: none; }
+}
