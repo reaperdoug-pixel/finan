@@ -23,7 +23,7 @@ Status: em desenvolvimento (Fase 1). Esta especificação descreve o produto; o 
 2. Sessão apenas em cookie opaco `httpOnly`, `SameSite=Strict` (`Secure` e prefixo `__Host-` em produção). O banco guarda só o HMAC do token (`SESSION_SECRET`). Proteção CSRF: se vier `Origin`, precisa ser `APP_ORIGIN`; pedidos que alteram dados com sessão ativa levam o `X-CSRF-Token`, só em memória no front.
 3. Toda validação e autorização acontece na API. O front só exibe.
 4. Isolamento total entre titulares: toda consulta filtra por `titular_id` no servidor.
-5. Senha: mínimo 10 caracteres, hash argon2id. Limite atômico de 5 falhas por e-mail e 20 por IP em 15 min (HTTP 429). Sessão expira em 30 min de inatividade e 12 h no máximo.
+5. Senha: mínimo 10 caracteres, hash argon2id. Limite atômico de 5 falhas por e-mail e 20 por IP em 15 min (HTTP 429). O admin não trava no e-mail; o IP que errar a senha dele 10 vezes seguidas trava por 15 min (decisão 41). Sessão expira em 30 min de inatividade e 12 h no máximo.
 6. Primeiro admin criado por CLI (`npm run admin:criar`) na VPS, nunca em código ou seed de produção.
 7. Testes automatizados usam o banco `*_test` (nunca `finan_dev` nem produção). Uso manual em desenvolvimento fica no `finan_dev`.
 8. Anexos fora da pasta pública, servidos só pela API após checar permissão.

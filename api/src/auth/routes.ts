@@ -145,7 +145,8 @@ export function rotasAuth(app: FastifyInstance, cfg: AuthConfig): void {
 
     const resultado = await conferirComLimite(
       db,
-      { email, ip, registrarSucesso: true },
+      // Decisão 41: no login, o e-mail do admin não trava (só o IP, após 10 falhas seguidas).
+      { email, ip, registrarSucesso: true, regraDoAdmin: true },
       async (tx) => {
         const [linha] = await tx
           .select({

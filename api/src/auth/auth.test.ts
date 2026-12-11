@@ -6,7 +6,7 @@ import { buildApp } from "../app.js";
 import { createDb, createPool } from "../db/client.js";
 import { titular, usuario } from "../db/schema.js";
 import { loadEnv, requireEnv } from "../env.js";
-import { MAX_FALHAS_POR_EMAIL, MAX_FALHAS_POR_IP } from "./limite.js";
+import { MAX_FALHAS_ADMIN_POR_IP, MAX_FALHAS_POR_EMAIL, MAX_FALHAS_POR_IP } from "./limite.js";
 import { gerarHash } from "./senha.js";
 
 loadEnv();
@@ -44,7 +44,9 @@ afterAll(async () => {
   await owner.end();
 });
 
-async function criarUsuario(opcoes: { usuarioAtivo?: boolean; titularAtivo?: boolean } = {}) {
+async function criarUsuario(
+  opcoes: { usuarioAtivo?: boolean; titularAtivo?: boolean; papel?: "admin" | "titular" } = {},
+) {
   const db = createDb(appPool);
   const inativo = (ativo: boolean | undefined) =>
     ativo === false ? { ativo: false, inativadoEm: new Date() } : {};
@@ -59,7 +61,7 @@ async function criarUsuario(opcoes: { usuarioAtivo?: boolean; titularAtivo?: boo
       titularId: t!.id,
       email,
       senhaHash: hashDaSenha,
-      papel: "titular",
+      papel: opcoes.papel ?? "titular",
       ...inativo(opcoes.usuarioAtivo),
     })
     .returning({ id: usuario.id });
@@ -230,6 +232,58 @@ describe("bloqueio por tentativas", () => {
     for (let i = 0; i < MAX_FALHAS_POR_EMAIL - 1; i++) {
       expect((await login(u.email, "errada-123456", ip)).statusCode).toBe(401);
     }
+  });
+});
+
+describe("bloqueio por tentativas do admin (decisão 41)", () => {
+  it("o e-mail do admin não trava, mesmo com muitas falhas vindas de IPs diferentes", async () => {
+    const a = await criarUsuario({ papel: "admin" });
+    for (let i = 0; i < MAX_FALHAS_POR_EMAIL * 3; i++) {
+      expect((await login(a.email, "senha-errada-123", novoIp())).statusCode).toBe(401);
+    }
+    expect((await login(a.email, SENHA, novoIp())).statusCode).toBe(200);
+  });
+
+  it(`trava o IP depois de ${MAX_FALHAS_ADMIN_POR_IP} falhas seguidas no admin, até com a senha certa`, async () => {
+    const a = await criarUsuario({ papel: "admin" });
+    const ip = novoIp();
+    for (let i = 0; i < MAX_FALHAS_ADMIN_POR_IP; i++) {
+      expect((await login(a.email, "senha-errada-123", ip)).statusCode).toBe(401);
+    }
+    expect((await login(a.email, SENHA, ip)).statusCode).toBe(429);
+    // de outra conexão o admin entra: a trava é do IP, não do e-mail
+    expect((await login(a.email, SENHA, novoIp())).statusCode).toBe(200);
+  });
+
+  it("um login certo do admin naquele IP zera a contagem (o que trava são falhas seguidas)", async () => {
+    const a = await criarUsuario({ papel: "admin" });
+    const ip = novoIp();
+    for (let i = 0; i < MAX_FALHAS_ADMIN_POR_IP - 1; i++) await login(a.email, "errada-123456", ip);
+    expect((await login(a.email, SENHA, ip)).statusCode).toBe(200);
+    for (let i = 0; i < MAX_FALHAS_ADMIN_POR_IP - 1; i++) {
+      expect((await login(a.email, "errada-123456", ip)).statusCode).toBe(401);
+    }
+    expect((await login(a.email, SENHA, ip)).statusCode).toBe(200);
+  });
+
+  it("login certo do admin em outro IP não libera o IP travado", async () => {
+    const a = await criarUsuario({ papel: "admin" });
+    const ip = novoIp();
+    for (let i = 0; i < MAX_FALHAS_ADMIN_POR_IP; i++) await login(a.email, "senha-errada-123", ip);
+    expect((await login(a.email, SENHA, novoIp())).statusCode).toBe(200);
+    expect((await login(a.email, SENHA, ip)).statusCode).toBe(429);
+  });
+
+  it("os outros usuários continuam travando no e-mail, como antes", async () => {
+    const u = await criarUsuario();
+    for (let i = 0; i < MAX_FALHAS_POR_EMAIL; i++) await login(u.email, "senha-errada-123", novoIp());
+    expect((await login(u.email, SENHA, novoIp())).statusCode).toBe(429);
+  });
+
+  it("e-mail que não existe continua travando no e-mail", async () => {
+    const email = `ninguem-${randomUUID()}@teste.com`;
+    for (let i = 0; i < MAX_FALHAS_POR_EMAIL; i++) await login(email, "senha-errada-123", novoIp());
+    expect((await login(email, "senha-errada-123", novoIp())).statusCode).toBe(429);
   });
 });
 

@@ -7,6 +7,7 @@ Endereço: `https://finan.degehub.io`. Funciona no navegador do computador e do 
 - Entre com e-mail e senha.
 - A sessão cai depois de **30 minutos sem uso** ou **12 horas** no total. Aí o app volta para o login e, ao entrar de novo, leva você para a tela onde estava.
 - Cinco senhas erradas seguidas bloqueiam o e-mail por 15 minutos.
+- **Admin:** o e-mail do admin nunca trava. Mas quem errar a senha do admin **10 vezes seguidas** na mesma conexão de internet espera 15 minutos (de outra conexão, como o 4G do celular, entra na hora).
 - **Alterar senha** e **Sair** ficam no pé do menu lateral, junto do seu nome (no alto da tela aparecem como **Senha** e **Sair**). Ao trocar a senha, os outros aparelhos em que você está logado são desconectados.
 
 ## 2. Primeiros passos (na ordem)
