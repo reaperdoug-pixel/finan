@@ -18,7 +18,7 @@
   --placeholder: #7a8984;
   --linha: rgba(232, 244, 239, 0.085);
   --linha-forte: rgba(232, 244, 239, 0.16);
-  --fio-topo: inset 0 1px 0 rgba(232, 244, 239, 0.055);
+  --fio-topo: inset 0 1px 0 rgba(232, 244, 239, 0.095);
 
   /* Acento e semântica (sem violeta) */
   --acento: #10b981;
