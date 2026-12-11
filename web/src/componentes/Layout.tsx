@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { LinkAjuda, useSuporte } from "./Ajuda";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { PrivacidadeProvider, usePrivacidade } from "../privacidade";
 import { rotaInicial } from "../rotas";
@@ -150,9 +149,7 @@ function LayoutConteudo() {
 
   const barraMobile = itensBaseMobile.slice(0, 5);
   const extrasMobile = itensBaseMobile.slice(5);
-  // No celular o topo não tem espaço para "Ajuda": ela vai para o menu "Mais", que passa a existir sempre que há contato.
-  const suporte = useSuporte();
-  const temMenuMais = extrasMobile.length > 0 || suporte !== null;
+  const temMenuMais = extrasMobile.length > 0;
 
   return (
     <div className="app">
@@ -218,7 +215,6 @@ function LayoutConteudo() {
               <Icone nome="menu" />
             </button>
           ) : null}
-          <LinkAjuda className="sair cabeca-ajuda" />
           <button type="button" className="sair" onClick={() => setTrocando(true)}>
             Senha
           </button>
@@ -248,7 +244,6 @@ function LayoutConteudo() {
                 <span className="nav-rotulo">{item.nome}</span>
               </NavLink>
             ))}
-            <LinkAjuda comIcone />
           </nav>
         </div>
       ) : null}

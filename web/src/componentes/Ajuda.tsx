@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { Icone } from "./Icones";
 import { MarcaFinan } from "./MarcaFinan";
 import { formatarTelefone, linkWhatsapp, type Suporte } from "../suporte";
 
@@ -50,7 +49,7 @@ function IconeConversa({ tamanho = 16 }: { tamanho?: number }) {
   );
 }
 
-/** Quadradinho com a marca do FINAN e o ponto verde do canal: quem atende é o admin do app. */
+/** Quadradinho com a marca do FINAN e o ponto verde do canal: o suporte do app. */
 function SeloAdmin() {
   return (
     <span className="suporte-selo" aria-hidden="true">
@@ -80,7 +79,7 @@ export function AjudaContato({
     <a
       className={cartao ? "suporte-btn" : "ajuda-whats"}
       href={linkWhatsapp(s, assunto)}
-      aria-label={`${cartao ? "Suporte" : "Abrir"} via WhatsApp com o admin do FINAN, ${telefone}`}
+      aria-label={`Suporte via WhatsApp, ${telefone}`}
       {...externo}
     >
       <IconeConversa tamanho={cartao ? 20 : 16} />
@@ -91,7 +90,7 @@ export function AjudaContato({
     <div className="suporte-quem">
       <SeloAdmin />
       <span className="suporte-quem-txt">
-        <strong>Admin do FINAN</strong>
+        <strong>Suporte</strong>
         <span className="suporte-tel">{telefone}</span>
       </span>
     </div>
@@ -121,29 +120,22 @@ export function AjudaContato({
 }
 
 /**
- * Entrada única de "Ajuda": no topo (computador) ou no menu "Mais" (celular, com ícone,
- * no formato dos outros itens). Abre a conversa no WhatsApp.
+ * Atalho de suporte em todas as telas (decisão 45): botão pequeno e fixo com o símbolo do
+ * WhatsApp. No celular, dentro do app, fica à esquerda para não cobrir o botão "+".
  */
-export function LinkAjuda({ className, comIcone = false }: { className?: string; comIcone?: boolean }) {
+export function BotaoSuporte() {
   const s = useSuporte();
   if (!s) return null;
+  const telefone = formatarTelefone(s.whatsapp);
   return (
     <a
-      className={className}
+      className="suporte-flutuante"
       href={linkWhatsapp(s)}
-      title={`Falar com ${s.nome} (administrador) no WhatsApp ${formatarTelefone(s.whatsapp)}`}
+      title={`Suporte no WhatsApp: ${telefone}`}
+      aria-label={`Suporte no WhatsApp, ${telefone}`}
       {...externo}
     >
-      {comIcone ? (
-        <>
-          <span className="nav-ico" aria-hidden="true">
-            <Icone nome="info" />
-          </span>
-          <span className="nav-rotulo">Ajuda</span>
-        </>
-      ) : (
-        "Ajuda"
-      )}
+      <IconeConversa tamanho={22} />
     </a>
   );
 }

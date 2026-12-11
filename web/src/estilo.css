@@ -2412,12 +2412,7 @@ button:focus-visible, a:focus-visible {
   opacity: 0;
 }
 
-/* Ajuda (decisão 43): contato do admin nos pontos em que a pessoa pode travar.
-   No topo só no computador; no celular fica no menu "Mais". */
-.cabeca-ajuda { display: none; }
-@media (min-width: 800px) {
-  .cabeca-ajuda { display: inline; }
-}
+/* Ajuda (decisão 43): contato do suporte nos pontos em que a pessoa pode travar. */
 /* Dentro do app: bloco solto, com a largura do conteúdo. */
 .ajuda {
   display: grid;
@@ -2756,3 +2751,32 @@ body::before {
 .vazio-ilustrado svg { filter: drop-shadow(0 10px 28px rgba(16, 185, 129, 0.25)); }
 .vazio-titulo { margin: 8px 0 0; color: var(--tinta); font-size: 1.0625rem; font-weight: 600; }
 .vazio-ilustrado a { color: var(--receita); font-weight: 500; }
+
+/* Atalho de suporte em todas as telas (decisão 45): pequeno, fixo no canto, verde do WhatsApp. */
+.suporte-flutuante {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid rgba(37, 211, 102, 0.45);
+  border-radius: 50%;
+  background: #0b1611;
+  color: #25d366;
+  box-shadow: 0 10px 26px -8px rgba(37, 211, 102, 0.45), 0 2px 6px rgba(0, 0, 0, 0.4);
+  transition: transform 0.16s var(--ease-out), background-color 0.16s var(--ease-out), border-color 0.16s var(--ease-out);
+}
+.suporte-flutuante:hover { background: #10241a; border-color: #25d366; transform: translateY(-2px); }
+.suporte-flutuante:active { transform: scale(0.95); }
+.suporte-flutuante:focus-visible { outline: 2px solid #25d366; outline-offset: 3px; }
+/* Celular dentro do app: acima da barra de baixo e à esquerda, longe do botão "+". */
+@media (max-width: 799px) {
+  body:has(.nav-baixo) .suporte-flutuante { left: 16px; right: auto; bottom: calc(var(--nav) + 16px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .suporte-flutuante { transition: none; }
+  .suporte-flutuante:hover, .suporte-flutuante:active { transform: none; }
+}

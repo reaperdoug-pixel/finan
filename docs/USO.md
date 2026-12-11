@@ -8,21 +8,24 @@ Endereço: `https://finan.degehub.io`. Funciona no navegador do computador e do 
 - A sessão cai depois de **30 minutos sem uso** ou **12 horas** no total. Aí o app volta para o login e, ao entrar de novo, leva você para a tela onde estava.
 - **Alterar senha** e **Sair** ficam no pé do menu lateral, junto do seu nome (no alto da tela aparecem como **Senha** e **Sair**).
 - Ao trocar a senha, os outros aparelhos em que você está logado são desconectados.
-- Travou ou ficou com dúvida? Veja **Ajuda** logo abaixo.
+- Travou ou ficou com dúvida? Veja **Suporte** logo abaixo.
 
-### Ajuda: falar com o admin
+### Suporte: falar pelo WhatsApp
 
-**Ajuda** abre uma conversa no WhatsApp com o admin (Douglas Santos), já com uma mensagem escrita. É só tocar e enviar.
+Em **todas as telas** há um botão pequeno e redondo com o símbolo do WhatsApp: no canto de baixo à direita (no celular, dentro do app, fica à esquerda, acima da barra de baixo, para não cobrir o **+**). Ele abre a conversa com o **Suporte**, já com uma mensagem escrita. É só tocar e enviar.
+
+Nos pontos em que a pessoa pode travar aparece também o cartão **Suporte**, com o telefone e o botão **Suporte via WhatsApp**:
 
 | Onde aparece | Texto na tela | Mensagem que já vai escrita |
 |--------------|---------------|-----------------------------|
-| Alto da tela, ao lado de **Senha** (computador) ou menu **⋯** (celular) | **Ajuda** | "Preciso de ajuda com o FINAN." |
-| Login | "Precisa de ajuda?", ou "Não consegue entrar?" depois de um erro | "…não consigo entrar" |
+| Botão redondo do WhatsApp, em todas as telas | (só o símbolo) | "Preciso de ajuda com o FINAN." |
+| Login | "Precisa de ajuda com seu acesso?", ou "Não consegue entrar?" depois de um erro | "…não consigo entrar" |
+| Login, **Esqueci minha senha** | (link ao lado de "Senha") | "…esqueci minha senha" |
 | Página do convite | "O link não funcionou?" quando o link é inválido ou venceu | "…problema com o link do convite" |
 | Página de nova senha | "O link não funcionou?" quando o link é inválido ou venceu | "…problema com o link de nova senha" |
 | **Pessoas**, quando o limite de acessos acaba | "Quer liberar mais acessos?" | "…quero aumentar meu limite de acessos" |
 
-A conversa acontece no WhatsApp, fora do FINAN: nada dela fica no app nem no Log. Nunca mande sua senha por lá; o admin não precisa dela para ajudar.
+A conversa acontece no WhatsApp, fora do FINAN: nada dela fica no app nem no Log. Nunca mande sua senha por lá; o suporte não precisa dela para ajudar.
 
 ### Senha errada: quando o app trava
 
@@ -102,7 +105,7 @@ Os dois jeitos são por **convite**. Ninguém recebe senha de você: a pessoa ab
 - O link vale **7 dias** e só pode ser usado **uma vez**. Ele aparece uma única vez na tela: copie na hora.
 - O app não envia nada sozinho: mande o link por WhatsApp, e-mail ou outro canal.
 - Você vê se a pessoa já abriu o link: cada convite pendente mostra "link ainda não aberto" ou "link aberto em…" (detalhes na seção 6).
-- Se o link vencer ou der erro, a própria página do convite mostra o botão de falar com o admin no WhatsApp.
+- Se o link vencer ou der erro, a própria página do convite mostra o cartão **Suporte**, com o botão do WhatsApp.
 
 ### Usuário independente (titular)
 
@@ -136,7 +139,7 @@ Para quem divide as contas com você, um contador ou alguém que só lança desp
 
 **Mudar ou tirar o acesso:** na tela **Pessoas**, mude as **Permissões** (vale na hora, sem a pessoa entrar de novo) ou **Inative** o usuário. As duas ações pedem a sua senha, e nada é apagado.
 
-**Quem é titular** também usa a tela **Pessoas** para o próprio espaço. Ela mostra "Acessos liberados: X de Y". No limite, o botão **Novo convite** fica desabilitado, com o aviso para pedir mais ao administrador e o link do WhatsApp dele.
+**Quem é titular** também usa a tela **Pessoas** para o próprio espaço. Ela mostra "Acessos liberados: X de Y". No limite, o botão **Novo convite** fica desabilitado, com o aviso para pedir mais ao administrador e o cartão **Suporte**.
 
 ## 6. Painel do admin (tela Titulares)
 
@@ -171,7 +174,7 @@ Os titulares ainda não gerenciam os próprios convites nem redefinem senhas: is
 
 O app não envia e-mail de recuperação. Se o problema é só a trava por senha errada, basta esperar 15 minutos (seção 1). Quem redefine é o admin, sempre com a própria senha, e a operação fica no Log. O admin recebe um link que vale uma vez e o envia à pessoa, que abre e cria a senha nova.
 
-Quem esqueceu pede pelo próprio login: **Não consegue entrar?** abre o WhatsApp do admin com a mensagem pronta.
+Quem esqueceu pede pelo próprio login: **Esqueci minha senha** abre o WhatsApp do Suporte com a mensagem pronta.
 
 | Quem esqueceu | Onde o admin redefine |
 |---------------|-----------------------|
@@ -186,6 +189,6 @@ A tela **Log** mostra quem fez o quê e quando: logins, cadastros, edições, in
 
 ## 9. Dicas
 
-- **Trocar o contato da Ajuda (admin):** o nome e o WhatsApp ficam em `SUPORTE_NOME` e `SUPORTE_WHATSAPP`, no `/etc/finan/api.env` da VPS, nunca no código. Mude lá e reinicie a API (`systemctl restart finan-api`). Sem as duas variáveis, a Ajuda some do app.
+- **Trocar o contato do Suporte (admin):** o nome e o WhatsApp ficam em `SUPORTE_NOME` e `SUPORTE_WHATSAPP`, no `/etc/finan/api.env` da VPS, nunca no código. Mude lá e reinicie a API (`systemctl restart finan-api`). Sem as duas variáveis, o Suporte some do app.
 - **A tela parece antiga depois de uma atualização?** Recarregue com **Ctrl+Shift+R** (no celular, feche e abra a aba de novo).
 - **Backup:** monte o backup externo e teste a restauração (tarefa 16, `docs/BACKUP.md`). Sem isso, um problema na VPS pode levar os dados de todos, e já há convites enviados.
