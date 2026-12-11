@@ -999,8 +999,13 @@ h2 {
   stroke-width: 10;
   stroke-linecap: round;
 }
-.pn-arco .trilho {
+/* Calha rebaixada (decisão 48): a borda clara aparece 1 px de cada lado do trilho escuro. Sem sombra. */
+.pn-arco .calha {
   stroke: var(--hero-chip);
+  stroke-width: 12;
+}
+.pn-arco .trilho {
+  stroke: var(--fundo);
 }
 .pn-arco .progresso.bom {
   stroke: var(--receita);
@@ -1036,9 +1041,6 @@ h2 {
   margin-inline: auto;
   text-align: center;
   font-size: 0.6875rem;
-}
-.pn-folego-compl {
-  white-space: nowrap;
 }
 .pn-folego .pn-folego-insight {
   margin-top: var(--s-3);

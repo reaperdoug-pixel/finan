@@ -235,6 +235,8 @@ function MedidorFolego({
       </div>
       <div className="pn-arco">
         <svg viewBox="0 0 120 66" aria-hidden="true" focusable="false">
+          {/* Calha rebaixada: borda clara de 12 px por baixo e trilho escuro de 10 px por cima. */}
+          <path className="calha" d={ARCO_D} />
           <path className="trilho" d={ARCO_D} />
           {preenchido > 0 ? (
             <path
