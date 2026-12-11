@@ -64,7 +64,7 @@ O E2E **não** reutiliza o `dev` (que aponta para `finan_dev`). Sobe a API em `1
 
 - React 18 + Vite; em dev o proxy manda `/api` para a API. Sessão só no cookie `httpOnly`; o CSRF fica em memória (`web/src/api.ts`) e o modo de ocultar valores fica só em memória (`web/src/privacidade.tsx`). Nada de armazenamento no navegador nem `VITE_`.
 - Telas: login, convite, redefinição de senha, painel (página inicial enxuta), análises (`/analises` com os gráficos), lançamentos (com atalhos para despesas e receitas), categorias, contas, contatos, inativos, pessoas (vinculados), log e titulares (admin). Sidebar desktop agrupada em **Principal** e **Configurações**; barra superior com busca rápida (`Ctrl K`); mobile-first com 5 atalhos na barra inferior e demais seções no menu "Mais seções".
-- Visual (decisões 30 e 38): tema escuro índigo com tokens no topo de `web/src/estilo.css`. Marca em `componentes/MarcaFinan.tsx`; ícones de traço 1,75 px em `componentes/Icones.tsx`.
+- Visual (decisões 30, 38 e 44): tema escuro "noite verde" (acento esmeralda) com tokens no topo de `web/src/estilo.css`. Marca em `componentes/MarcaFinan.tsx`; ícones de traço 1,75 px em `componentes/Icones.tsx`.
 - Playwright em `e2e/` (fora de `web/`). Credenciais de teste só no setup Node.
 
 ### Painel (api/src/painel)

@@ -1,43 +1,44 @@
 
-/* FINAN — rampa graphite-ink dessaturada sobre fundo noturno: superfícies neutras,
-   um só acento (índigo da marca) e cor só onde ela significa (receita/despesa e
-   as séries dos gráficos). Sem gradientes de matiz, glows ou vidro. */
+/* FINAN — noite verde (decisão 44): fundo quase preto com brilho esmeralda e grade fina,
+   superfícies frias levemente esverdeadas, um acento (esmeralda) para ação e estado ativo,
+   verde/vermelho para receita/despesa e seis matizes harmônicos nos gráficos. */
 
 :root {
-  --fundo: #0b0d14;
-  --superficie: #11141c;
-  --superficie-vidro: #11141c;
-  --lateral: #090b11;
-  --sobre: rgba(238, 240, 245, 0.06);
-  --tinta: #eef0f5;
-  --apagado: #a3a9b8;
-  --linha: rgba(238, 240, 245, 0.08);
-  --linha-forte: rgba(238, 240, 245, 0.16);
-  --acento: #818cf8;
-  --acento-sobre: #10131f;
-  --acento-fraco: rgba(129, 140, 248, 0.14);
-  --receita: #4cc38a;
-  --despesa: #e5484d;
-  --perigo: #e5484d;
-  --aviso: #f0b429;
-  --aviso-fraco: rgba(240, 180, 41, 0.12);
-  /* Paleta de dados: 6 matizes contidos, um por série/categoria, sem brilho */
-  --graf-1: #818cf8;
-  --graf-2: #6cb4d8;
-  --graf-3: #b48ce0;
-  --graf-4: #d9a84e;
-  --graf-5: #d97aa8;
-  --graf-6: #5cb8a6;
-  --sombra: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --hero: #1a1e28;
-  --hero-2: #1a1e28;
-  --hero-tinta: #eef0f5;
-  --hero-apoio: #a3a9b8;
-  --hero-receita: #4cc38a;
-  --hero-despesa: #e5484d;
-  --hero-marca: #818cf8;
-  --hero-linha: rgba(238, 240, 245, 0.12);
-  --hero-chip: rgba(238, 240, 245, 0.08);
+  --fundo: #070a0f;
+  --superficie: #0e131a;
+  --superficie-vidro: rgba(14, 19, 26, 0.78);
+  --lateral: #080b10;
+  --sobre: rgba(226, 242, 236, 0.06);
+  --tinta: #edf2f0;
+  --apagado: #9aa7a3;
+  --linha: rgba(226, 242, 236, 0.08);
+  --linha-forte: rgba(226, 242, 236, 0.15);
+  --acento: #10b981;
+  --acento-sobre: #03140d;
+  --acento-fraco: rgba(16, 185, 129, 0.14);
+  --receita: #34d399;
+  --despesa: #f2555a;
+  --perigo: #f2555a;
+  --aviso: #f5b83d;
+  --aviso-fraco: rgba(245, 184, 61, 0.12);
+  /* Paleta de dados: 6 matizes, o primeiro é a marca */
+  --graf-1: #34d399;
+  --graf-2: #38bdf8;
+  --graf-3: #a78bfa;
+  --graf-4: #fbbf24;
+  --graf-5: #f472b6;
+  --graf-6: #fb923c;
+  --sombra: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --brilho-acento: 0 10px 28px -12px rgba(16, 185, 129, 0.65);
+  --hero: #0f1d19;
+  --hero-2: #0a1310;
+  --hero-tinta: #edf2f0;
+  --hero-apoio: #9aa7a3;
+  --hero-receita: #34d399;
+  --hero-despesa: #f2555a;
+  --hero-marca: #34d399;
+  --hero-linha: rgba(52, 211, 153, 0.16);
+  --hero-chip: rgba(226, 242, 236, 0.08);
   --fonte: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --display: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -59,7 +60,11 @@ body {
   margin: 0;
   font-family: var(--fonte);
   font-size: 0.9375rem;
-  background-color: var(--fundo);
+  background:
+    radial-gradient(90% 55% at 75% -12%, rgba(16, 185, 129, 0.11), transparent 62%),
+    radial-gradient(55% 45% at 0% 105%, rgba(13, 148, 136, 0.08), transparent 70%),
+    var(--fundo);
+  background-attachment: fixed;
   color: var(--tinta);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -2678,3 +2683,76 @@ button:focus-visible, a:focus-visible {
   background: rgba(229, 72, 77, 0.1);
   color: #ff9a9d;
 }
+
+/* ─────────── Noite verde (decisão 44) ─────────── */
+/* Grade fina atrás de tudo, sumindo nas bordas: o mesmo fundo do convite e do login. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(226, 242, 236, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(226, 242, 236, 0.03) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(70% 60% at 60% 20%, #000 20%, transparent 100%);
+  mask-image: radial-gradient(70% 60% at 60% 20%, #000 20%, transparent 100%);
+}
+/* Botão principal: esmeralda cheio, com brilho curto. */
+.btn {
+  background: linear-gradient(180deg, #1cc690, #10b981);
+  color: var(--acento-sobre);
+  font-weight: 600;
+  box-shadow: var(--brilho-acento);
+}
+.btn:hover:not(:disabled) { background: linear-gradient(180deg, #2ad39c, #13c389); }
+/* Nova despesa: contorno vermelho, para não competir com a ação verde. */
+.btn-despesa {
+  border: 1px solid color-mix(in srgb, var(--despesa) 55%, transparent);
+  background: color-mix(in srgb, var(--despesa) 8%, var(--superficie));
+  color: var(--tinta);
+  padding: 8px 16px;
+  min-height: 36px;
+  border-radius: var(--raio-ctrl);
+  cursor: pointer;
+  font-weight: 600;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.btn-despesa:hover:not(:disabled) {
+  border-color: var(--despesa);
+  background: color-mix(in srgb, var(--despesa) 14%, var(--superficie));
+}
+.btn-despesa:disabled { opacity: 0.5; cursor: not-allowed; }
+/* Item ativo do menu: pílula esmeralda com fio. */
+@media (min-width: 800px) {
+  .nav-lado a.ativo, .nav-lado a[data-nav].ativo {
+    background: linear-gradient(90deg, rgba(16, 185, 129, 0.2), rgba(16, 185, 129, 0.08));
+    box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.28);
+  }
+}
+.nav-avatar { background: var(--acento-fraco); color: var(--receita); }
+/* Cartões: fio de luz no topo, como vidro. */
+.pn-card:not(.pn-hero), .lista, .arvore, .form, .total-conta {
+  box-shadow: inset 0 1px 0 rgba(226, 242, 236, 0.035);
+}
+/* Bloco do saldo: verde profundo com brilho no canto. */
+.pn-hero {
+  background:
+    radial-gradient(80% 120% at 100% 0%, rgba(16, 185, 129, 0.22), transparent 60%),
+    linear-gradient(160deg, var(--hero), var(--hero-2));
+  border-color: rgba(52, 211, 153, 0.2);
+}
+/* Estado vazio com ilustração: convida a começar. */
+.vazio-ilustrado {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 44px 20px 40px;
+  border-color: rgba(16, 185, 129, 0.25);
+  background: radial-gradient(60% 70% at 50% 30%, rgba(16, 185, 129, 0.08), transparent 70%);
+  color: var(--apagado);
+}
+.vazio-ilustrado svg { filter: drop-shadow(0 10px 28px rgba(16, 185, 129, 0.25)); }
+.vazio-titulo { margin: 8px 0 0; color: var(--tinta); font-size: 1.0625rem; font-weight: 600; }
+.vazio-ilustrado a { color: var(--receita); font-weight: 500; }
