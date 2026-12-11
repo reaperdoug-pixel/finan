@@ -8,6 +8,7 @@ Endereço: `https://finan.degehub.io`. Funciona no navegador do computador e do 
 - A sessão cai depois de **30 minutos sem uso** ou **12 horas** no total. Aí o app volta para o login e, ao entrar de novo, leva você para a tela onde estava.
 - **Alterar senha** e **Sair** ficam no pé do menu lateral, junto do seu nome (no alto da tela aparecem como **Senha** e **Sair**).
 - Ao trocar a senha, os outros aparelhos em que você está logado são desconectados.
+- **Ajuda** abre uma conversa no WhatsApp com o admin, já com uma mensagem escrita. No computador fica no alto da tela, ao lado de **Senha**; no celular, no menu **⋯** (Mais). O mesmo contato aparece no login, na página do convite, na página de nova senha e quando o limite de acessos acaba.
 
 ### Senha errada: quando o app trava
 
@@ -166,6 +167,8 @@ O app não envia e-mail de recuperação. Se o problema é só a trava por senha
 A tela **Log** mostra quem fez o quê e quando: logins, cadastros, edições, inativações, reativações, convites (criados, abertos e aceitos), limites, redefinições de senha e mudanças de permissão. O titular vê o log do próprio espaço, o vinculado só com permissão e o admin vê tudo. Ninguém consegue alterar ou apagar o log.
 
 ## 9. Dicas
+
+- **Trocar o contato de suporte:** o nome e o WhatsApp mostrados no app ficam em `SUPORTE_NOME` e `SUPORTE_WHATSAPP`, no `api.env` da VPS. Mude lá e reinicie a API (`systemctl restart finan-api`); sem as duas variáveis, o contato some do app.
 
 - **A tela parece antiga depois de uma atualização?** Recarregue com **Ctrl+Shift+R** (no celular, feche e abra a aba de novo).
 - **Backup:** monte o backup externo e teste a restauração (tarefa 16, `docs/BACKUP.md`). Sem isso, um problema na VPS pode levar os dados de todos, e já há convites enviados.

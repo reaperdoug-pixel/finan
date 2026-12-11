@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
+import { AjudaContato } from "../componentes/Ajuda";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { ApiErro } from "../api";
 import { destinoAposLogin, sessaoExpirou } from "../destino";
@@ -96,6 +97,10 @@ export function Login() {
         <button type="submit" className="btn" disabled={enviando || carregando}>
           Entrar
         </button>
+        <AjudaContato
+          texto={erro ? "Não consegue entrar?" : "Precisa de ajuda?"}
+          assunto="não consigo entrar"
+        />
       </form>
     </div>
   );

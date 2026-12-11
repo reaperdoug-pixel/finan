@@ -3,6 +3,7 @@ import Fastify, { LogController, type FastifyInstance } from "fastify";
 import { rotasAuditoria } from "./auditoria/routes.js";
 import { rotasAuth, type AuthConfig } from "./auth/routes.js";
 import { rotasTrocarSenha } from "./auth/trocar-senha.js";
+import { rotasSuporte, type Suporte } from "./suporte.js";
 import { rotasConvites } from "./convites/routes.js";
 import { rotasAdmin } from "./admin/routes.js";
 import { rotasCategorias } from "./categorias/routes.js";
@@ -24,6 +25,8 @@ export interface AppConfig extends AuthConfig {
   log?: { stream?: NodeJS.WritableStream; nivel?: string };
   /** IPs/CIDRs dos proxies cujo X-Forwarded-For é aceito. Padrão: só loopback (Caddy local). */
   proxiesConfiaveis?: readonly string[];
+  /** Contato de suporte do admin (decisão 43); sem ele, as telas não mostram o contato. */
+  suporte?: Suporte | null;
 }
 
 export function buildApp(cfg: AppConfig): FastifyInstance {
@@ -68,6 +71,7 @@ export function buildApp(cfg: AppConfig): FastifyInstance {
     rotasLancamentos(instancia, cfg);
     rotasInativos(instancia, cfg);
     rotasPainel(instancia, cfg);
+    rotasSuporte(instancia, cfg.suporte ?? null);
   });
 
   app.get("/health", async () => ({ status: "ok" }));

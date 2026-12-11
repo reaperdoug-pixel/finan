@@ -2406,3 +2406,11 @@ button:focus-visible, a:focus-visible {
   transition: opacity 0.2s ease;
   opacity: 0;
 }
+
+/* Ajuda (decisão 43): contato do admin nos pontos em que a pessoa pode travar.
+   No topo só no computador; no celular fica no menu "Mais". */
+.cabeca-ajuda { display: none; }
+@media (min-width: 800px) {
+  .cabeca-ajuda { display: inline; }
+}
+.ajuda-contato { margin-top: 4px; }

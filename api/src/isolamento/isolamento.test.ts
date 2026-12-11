@@ -30,6 +30,7 @@ afterAll(async () => {
 /** Toda rota HTTP da API. HEAD (espelho de GET) fica de fora. */
 const CATALOGO = [
   "GET /health",
+  "GET /suporte",
   "POST /auth/login",
   "GET /auth/me",
   "POST /auth/logout",
@@ -84,6 +85,7 @@ const CATALOGO = [
 
 const PUBLICAS = new Set<string>([
   "GET /health",
+  "GET /suporte",
   "POST /auth/login",
   "GET /convites/:token",
   "POST /convites/:token/aceitar",

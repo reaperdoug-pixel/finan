@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, ApiErro } from "../api";
+import { AjudaContato } from "../componentes/Ajuda";
 import { MarcaFinan, NomeFinan } from "../componentes/MarcaFinan";
 
 export function Convite() {
@@ -61,6 +62,10 @@ export function Convite() {
             <button type="submit" className="btn" disabled={!info}>
               Criar conta
             </button>
+            <AjudaContato
+              texto={erro ? "O link não funcionou?" : "Precisa de ajuda?"}
+              assunto="problema com o link do convite"
+            />
           </>
         )}
       </form>
@@ -122,6 +127,10 @@ export function Redefinicao() {
             <button type="submit" className="btn" disabled={!info}>
               Salvar senha
             </button>
+            <AjudaContato
+              texto={erro ? "O link não funcionou?" : "Precisa de ajuda?"}
+              assunto="problema com o link de nova senha"
+            />
           </>
         )}
       </form>

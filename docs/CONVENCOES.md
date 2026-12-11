@@ -56,7 +56,7 @@ npm run dev:web        # front em http://localhost:5173 (proxy /api -> API)
 npm run admin:criar    # primeiro administrador (só uma vez; ver seção abaixo)
 ```
 
-Variáveis de ambiente: copie `.env.example` para `.env` e preencha só localmente. Além de `SESSION_SECRET`, `APP_ORIGIN`, `DATABASE_URL` e `MIGRATE_DATABASE_URL`, entram `TRUST_PROXY` (vazio = loopback), `TEST_DATABASE_URL` / `TEST_MIGRATE_DATABASE_URL` (só `*_test`), `LIMPEZA_RETENCAO_DIAS` (padrão 30) e `LOG_LEVEL` (opcional).
+Variáveis de ambiente: copie `.env.example` para `.env` e preencha só localmente. Além de `SESSION_SECRET`, `APP_ORIGIN`, `DATABASE_URL` e `MIGRATE_DATABASE_URL`, entram `TRUST_PROXY` (vazio = loopback), `TEST_DATABASE_URL` / `TEST_MIGRATE_DATABASE_URL` (só `*_test`), `LIMPEZA_RETENCAO_DIAS` (padrão 30), `LOG_LEVEL` (opcional) e `SUPORTE_NOME` / `SUPORTE_WHATSAPP` (contato do admin no app, opcionais, decisão 43).
 
 O E2E **não** reutiliza o `dev` (que aponta para `finan_dev`). Sobe a API em `127.0.0.1:3001` com `TEST_DATABASE_URL` e o front em `127.0.0.1:5174`. Recusa qualquer banco que não termine em `_test`. O setup cria (ou atualiza) os usuários de fixture no `finan_test`; as credenciais ficam só no processo Node (`e2e/credenciais.ts`), fora do bundle. Usa o Google Chrome já instalado no sistema (`channel: "chrome"`). Se o Chrome não estiver presente, instale o navegador do sistema ou rode `npx playwright install chromium` — não instale dependências de sistema com `sudo` sem o dono do repositório pedir. Casos: `e2e/auth.spec.ts` (login, senha errada, logout, rota protegida, sessão revogada, bloqueio 429) e `e2e/fluxos.spec.ts`.
 

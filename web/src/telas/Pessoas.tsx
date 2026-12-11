@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { AjudaContato } from "../componentes/Ajuda";
 import { api, ApiErro } from "../api";
 import { DialogoSenha } from "../componentes/DialogoSenha";
 import { LinkConvite } from "../componentes/LinkConvite";
@@ -79,6 +80,9 @@ export function Pessoas() {
           Acessos liberados: {textoAcessos(limite)} (vinculados ativos + convites pendentes).
           {limiteAtingido(limite) ? " Limite atingido: peça ao administrador para aumentar." : null}
         </p>
+      ) : null}
+      {limite && limiteAtingido(limite) ? (
+        <AjudaContato texto="Quer liberar mais acessos?" assunto="quero aumentar meu limite de acessos" />
       ) : null}
       {erro ? <p className="erro">{erro}</p> : null}
       {link ? <LinkConvite link={link} /> : null}
