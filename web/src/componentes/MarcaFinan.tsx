@@ -24,16 +24,16 @@ export function MarcaFinan({ tamanho = 32 }: { tamanho?: number }) {
         width="61"
         height="61"
         rx="16"
-        fill="#11141c"
-        stroke="#eef0f5"
-        strokeOpacity="0.16"
+        fill="#0d1318"
+        stroke="#e6f0ec"
+        strokeOpacity="0.14"
         strokeWidth="1.3"
       />
-      <g stroke="#eef0f5" strokeWidth="4.4" strokeLinejoin="round" strokeLinecap="square">
+      <g stroke="#edf2f0" strokeWidth="4.4" strokeLinejoin="round" strokeLinecap="square">
         <path d={f} />
         <path d={tendencia} />
       </g>
-      <circle cx="40.7" cy="28.7" r="3" fill="#4cc38a" />
+      <circle cx="40.7" cy="28.7" r="3" fill="#10b981" />
     </svg>
   );
 }
@@ -67,9 +67,9 @@ export function NomeFinan({ altura = 17 }: { altura?: number }) {
         focusable="false"
       >
         {LETRAS.map((d) => (
-          <path key={d} d={d} fill="#eef0f5" />
+          <path key={d} d={d} fill="#edf2f0" />
         ))}
-        <path d="M94.4 23.4L96 19.6H102L103.6 23.4Z" fill="#4cc38a" />
+        <path d="M94.4 23.4L96 19.6H102L103.6 23.4Z" fill="#10b981" />
       </svg>
       <span className="so-leitor">FINAN</span>
     </span>

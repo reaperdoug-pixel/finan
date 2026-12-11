@@ -1,5 +1,5 @@
 import { formatBRL } from "@finan/shared";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { formatarMes } from "../formato";
 import { mesPorExtenso, variacao } from "../painel-alertas";
 import { mascararValor, usePrivacidade } from "../privacidade";
@@ -61,12 +61,11 @@ export function Delta({
 /**
  * Gráfico SVG interativo dos últimos 6 meses:
  * - Linhas de grade sutis e eixo Y formatado em R$
- * - Barras de Receitas e Despesas com gradiente suave
+ * - Barras sólidas de Receitas e Despesas (opacidade diferencia o mês selecionado)
  * - Linha de tendência do saldo líquido (receitas - despesas) quando positivo
  * - Painel/tooltip instantâneo ao passar o mouse, focar ou tocar em qualquer mês
  */
 export function GraficoSerieMensal({ p }: { p: DadosPainel }) {
-  const idBase = useId();
   const { oculto } = usePrivacidade();
   const [ativoIdx, setAtivoIdx] = useState<number | null>(null);
   const serie = p.serie;
@@ -150,17 +149,6 @@ export function GraficoSerieMensal({ p }: { p: DadosPainel }) {
           role="img"
           aria-label={`Gráfico de receitas e despesas dos últimos ${serie.length} meses`}
         >
-          <defs>
-            <linearGradient id={`${idBase}-r`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--receita)" stopOpacity="1" />
-              <stop offset="100%" stopColor="var(--receita)" stopOpacity="0.62" />
-            </linearGradient>
-            <linearGradient id={`${idBase}-d`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--despesa)" stopOpacity="1" />
-              <stop offset="100%" stopColor="var(--despesa)" stopOpacity="0.62" />
-            </linearGradient>
-          </defs>
-
           {grades.map((g) => {
             const y = padTopo + altGraf * (1 - g);
             return (
@@ -218,8 +206,8 @@ export function GraficoSerieMensal({ p }: { p: DadosPainel }) {
                     y={yr}
                     width={barW}
                     height={hr}
-                    rx={5}
-                    fill={`url(#${idBase}-r)`}
+                    rx={4}
+                    fill="var(--receita)"
                     className="graf-barra"
                   />
                 ) : null}
@@ -229,8 +217,8 @@ export function GraficoSerieMensal({ p }: { p: DadosPainel }) {
                     y={yd}
                     width={barW}
                     height={hd}
-                    rx={5}
-                    fill={`url(#${idBase}-d)`}
+                    rx={4}
+                    fill="var(--despesa)"
                     className="graf-barra"
                   />
                 ) : null}
