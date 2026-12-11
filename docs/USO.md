@@ -6,9 +6,19 @@ Endereço: `https://finan.degehub.io`. Funciona no navegador do computador e do 
 
 - Entre com e-mail e senha.
 - A sessão cai depois de **30 minutos sem uso** ou **12 horas** no total. Aí o app volta para o login e, ao entrar de novo, leva você para a tela onde estava.
-- Cinco senhas erradas seguidas bloqueiam o e-mail por 15 minutos.
-- **Admin:** o e-mail do admin nunca trava. Mas quem errar a senha do admin **10 vezes seguidas** na mesma conexão de internet espera 15 minutos (de outra conexão, como o 4G do celular, entra na hora).
-- **Alterar senha** e **Sair** ficam no pé do menu lateral, junto do seu nome (no alto da tela aparecem como **Senha** e **Sair**). Ao trocar a senha, os outros aparelhos em que você está logado são desconectados.
+- **Alterar senha** e **Sair** ficam no pé do menu lateral, junto do seu nome (no alto da tela aparecem como **Senha** e **Sair**).
+- Ao trocar a senha, os outros aparelhos em que você está logado são desconectados.
+
+### Senha errada: quando o app trava
+
+| Situação | O que trava | Por quanto tempo |
+|----------|-------------|------------------|
+| Login de titular ou vinculado: **5** senhas erradas seguidas | O e-mail, em qualquer aparelho | 15 minutos |
+| Login do **admin**: **10** senhas erradas seguidas | Só a conexão de internet de onde se errou. O e-mail do admin nunca trava: de outra conexão (o 4G do celular, por exemplo) ele entra na hora | 15 minutos |
+| **20** senhas erradas vindas da mesma conexão, em qualquer e-mail | A conexão | 15 minutos |
+| Confirmação de senha dentro do app (inativar, reativar, convidar, limite, redefinir senha): **5** erradas | O e-mail, para todos, inclusive o admin | 15 minutos |
+
+Um login certo zera a contagem do e-mail (no admin, a daquela conexão); a contagem por conexão some sozinha em 15 minutos. Enquanto estiver travado, até a senha certa é recusada com "Muitas tentativas. Aguarde alguns minutos e tente de novo.", e cada trava fica no Log.
 
 ## 2. Primeiros passos (na ordem)
 
@@ -140,7 +150,7 @@ Os titulares ainda não gerenciam os próprios convites nem redefinem senhas: is
 
 ## 7. Esqueceu a senha
 
-O app não envia e-mail de recuperação. Quem redefine é o admin, sempre com a própria senha, e a operação fica no Log. O admin recebe um link que vale uma vez e o envia à pessoa, que abre e cria a senha nova.
+O app não envia e-mail de recuperação. Se o problema é só a trava por senha errada, basta esperar 15 minutos (seção 1). Quem redefine é o admin, sempre com a própria senha, e a operação fica no Log. O admin recebe um link que vale uma vez e o envia à pessoa, que abre e cria a senha nova.
 
 | Quem esqueceu | Onde o admin redefine |
 |---------------|-----------------------|
