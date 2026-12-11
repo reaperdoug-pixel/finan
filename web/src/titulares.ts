@@ -23,6 +23,9 @@ export interface ConviteAdmin {
   nomeTitular: string | null;
   expiraEm: string;
   status: "pendente" | "usado" | "revogado" | "expirado";
+  abertoEm: string | null;
+  ultimaAberturaEm: string | null;
+  aberturas: number;
 }
 
 const dataCurta = (iso: string) => new Date(iso).toLocaleDateString("pt-BR");

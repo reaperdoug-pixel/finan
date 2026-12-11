@@ -256,6 +256,93 @@ describe("validar o link", () => {
     expect(r2.json()).toEqual(inexistente.json());
   });
 
+  it("registra quando o link é aberto: data, contagem e log (decisão 42)", async () => {
+    const c = await convidar();
+    const abrir = () =>
+      app.inject({ method: "GET", url: `/convites/${c.token}`, remoteAddress: "10.30.250.9" });
+    const estado = async () =>
+      (
+        await owner.query(
+          `SELECT aberto_em, ultima_abertura_em, aberturas FROM convite WHERE id = $1`,
+          [c.id],
+        )
+      ).rows[0] as { aberto_em: Date | null; ultima_abertura_em: Date | null; aberturas: number };
+    const logs = async () =>
+      (
+        await owner.query(
+          `SELECT ip, usuario_id, antes, depois FROM log WHERE acao = 'convite.aberto' AND entidade_id = $1 ORDER BY ocorrido_em`,
+          [c.id],
+        )
+      ).rows as { ip: string; usuario_id: string | null; antes: unknown; depois: unknown }[];
+
+    expect(await estado()).toMatchObject({ aberto_em: null, aberturas: 0 });
+    expect((await abrir()).statusCode).toBe(200);
+    const primeiro = await estado();
+    expect(primeiro.aberturas).toBe(1);
+    expect(primeiro.aberto_em).not.toBeNull();
+    expect(await logs()).toEqual([
+      { ip: "10.30.250.9", usuario_id: null, antes: { aberturas: 0 }, depois: { aberturas: 1 } },
+    ]);
+    // o registro fica no espaço de quem convidou (aparece no log do admin)
+    const espaco = await owner.query(
+      `SELECT l.titular_id = u.titular_id AS igual FROM log l, usuario u
+        WHERE l.acao = 'convite.aberto' AND l.entidade_id = $1 AND u.id = $2`,
+      [c.id, admin.id],
+    );
+    expect(espaco.rows[0].igual).toBe(true);
+
+    // recarregar logo em seguida não conta de novo nem enche o log
+    expect((await abrir()).statusCode).toBe(200);
+    expect((await estado()).aberturas).toBe(1);
+    expect(await logs()).toHaveLength(1);
+
+    // passados 10 minutos, uma nova visita conta; a primeira abertura não muda
+    await owner.query(
+      `UPDATE convite SET ultima_abertura_em = now() - interval '11 minutes' WHERE id = $1`,
+      [c.id],
+    );
+    expect((await abrir()).statusCode).toBe(200);
+    const segundo = await estado();
+    expect(segundo.aberturas).toBe(2);
+    expect(segundo.aberto_em!.getTime()).toBe(primeiro.aberto_em!.getTime());
+    expect(await logs()).toHaveLength(2);
+
+    // a listagem do admin mostra as aberturas
+    const lista = (await comoUsuario(admin, "GET", "/admin/convites")).json().convites as {
+      id: string;
+      abertoEm: string | null;
+      ultimaAberturaEm: string | null;
+      aberturas: number;
+    }[];
+    const meu = lista.find((x) => x.id === c.id)!;
+    expect(meu.aberturas).toBe(2);
+    expect(new Date(meu.abertoEm!).getTime()).toBe(primeiro.aberto_em!.getTime());
+    expect(meu.ultimaAberturaEm).not.toBeNull();
+  });
+
+  it("link inválido, vencido, usado ou cancelado não registra abertura", async () => {
+    const vencido = await convidar();
+    await owner.query(`UPDATE convite SET expira_em = now() - interval '1 second' WHERE id = $1`, [
+      vencido.id,
+    ]);
+    const usado = await convidar();
+    expect((await aceitar(usado.token, SENHA_NOVA)).statusCode).toBe(201);
+    const cancelado = await convidar();
+    await owner.query(`UPDATE convite SET revogado_em = now() WHERE id = $1`, [cancelado.id]);
+
+    for (const c of [vencido, usado, cancelado]) {
+      expect((await app.inject({ method: "GET", url: `/convites/${c.token}` })).statusCode).toBe(404);
+    }
+    const ids = [vencido.id, usado.id, cancelado.id];
+    const r = await owner.query(
+      `SELECT count(*)::int AS n FROM log WHERE acao = 'convite.aberto' AND entidade_id = ANY($1)`,
+      [ids],
+    );
+    expect(r.rows[0].n).toBe(0);
+    const ab = await owner.query(`SELECT sum(aberturas)::int AS n FROM convite WHERE id = ANY($1)`, [ids]);
+    expect(ab.rows[0].n).toBe(0);
+  });
+
   it("token curto demais é recusado", async () => {
     expect((await app.inject({ method: "GET", url: "/convites/abc" })).statusCode).toBe(404);
   });

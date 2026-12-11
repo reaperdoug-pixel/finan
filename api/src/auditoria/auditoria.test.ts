@@ -128,6 +128,13 @@ async function percorrerOSistema(): Promise<void> {
   // convite.criado + convite.aceito (titular A) e reautenticacao.falha/.bloqueada
   const emailA = novoEmail();
   const convA = await chamar(admin, "POST", "/admin/convites", { email: emailA, nomeTitular: "Casa A" });
+  // convite.aberto: quem recebeu abre o link antes de aceitar
+  const abertura = await app.inject({
+    method: "GET",
+    url: `/convites/${tokenDoLink(convA)}`,
+    remoteAddress: novoIp(),
+  });
+  expect(abertura.statusCode).toBe(200);
   expect(convA.statusCode).toBe(201);
   await aceitar(tokenDoLink(convA), SENHAS.titular);
   const a = await logar(emailA, SENHAS.titular);
@@ -322,7 +329,10 @@ describe("invariantes de cada registro", () => {
         (l.acao === ACOES_LOG.loginFalha &&
           (l.depois as { motivo?: string } | null)?.motivo === "usuario_inexistente");
       if (semAtor) continue;
-      expect(l.usuario_id, `${l.acao} sem usuário`).not.toBeNull();
+      // Quem abre o link do convite ainda não tem conta; o espaço é o de quem convidou.
+      if (l.acao !== ACOES_LOG.conviteAberto) {
+        expect(l.usuario_id, `${l.acao} sem usuário`).not.toBeNull();
+      }
       expect(l.titular_id, `${l.acao} sem titular`).not.toBeNull();
     }
   });

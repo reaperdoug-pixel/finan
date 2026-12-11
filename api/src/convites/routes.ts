@@ -7,6 +7,7 @@ import {
   criarConvite,
   ErroConvite,
   listarConvites,
+  registrarAbertura,
 } from "./servico.js";
 
 const corpoCriar = z.object({
@@ -72,6 +73,7 @@ export function rotasConvites(app: FastifyInstance, cfg: AuthConfig): void {
     const p = parametros.safeParse(req.params);
     const convite = p.success ? await buscarConviteValido(db, segredoSessao, p.data.token) : null;
     if (!convite) return reply.code(404).send({ erro: "Convite inválido ou expirado" });
+    await registrarAbertura(db, segredoSessao, p.data!.token, req.ip);
     return convite;
   });
 

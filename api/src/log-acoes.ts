@@ -15,6 +15,7 @@ export const ACOES_LOG = {
   reautenticacaoBloqueada: "reautenticacao.bloqueada",
   conviteCriado: "convite.criado",
   conviteAceito: "convite.aceito",
+  conviteAberto: "convite.aberto",
   permissaoAlterada: "permissao.alterada",
   usuarioInativado: "usuario.inativado",
   usuarioReativado: "usuario.reativado",

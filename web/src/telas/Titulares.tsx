@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Navigate } from "react-router-dom";
-import { resumoPermissoes, textoAcessos } from "../acessos";
+import { resumoPermissoes, textoAbertura, textoAcessos, type AberturaConvite } from "../acessos";
 import {
   convitesDeTitular,
   dataHora,
@@ -153,7 +153,7 @@ export function Titulares() {
                 <strong>{c.email}</strong>
                 <span className="meta">
                   {c.nomeTitular} · {ROTULO_STATUS[c.status]}
-                  {c.status === "pendente" ? `, vence em ${dataHora(c.expiraEm)}` : null}
+                  {c.status === "pendente" ? `, vence em ${dataHora(c.expiraEm)}` : null} · {textoAbertura(c)}
                 </span>
                 <div className="acoes">
                   {c.status === "pendente" ? (
@@ -305,7 +305,7 @@ function AcessosDoTitular({
 }) {
   const [dados, setDados] = useState<{
     usuarios: AcessoVinculado[];
-    convitesPendentes: { id: string; email: string; expiraEm: string }[];
+    convitesPendentes: ({ id: string; email: string; expiraEm: string } & AberturaConvite)[];
   } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -341,7 +341,7 @@ function AcessosDoTitular({
         <li key={c.id}>
           {c.email}
           <span className="meta">
-            Convite pendente, expira em {new Date(c.expiraEm).toLocaleString("pt-BR")}
+            Convite pendente, expira em {new Date(c.expiraEm).toLocaleString("pt-BR")} · {textoAbertura(c)}
           </span>
         </li>
       ))}

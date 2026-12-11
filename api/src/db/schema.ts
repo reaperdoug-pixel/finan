@@ -311,6 +311,13 @@ export const convite = pgTable(
     /** Convite cancelado antes de ser usado. Nada se apaga: só se marca. */
     revogadoEm: timestamp("revogado_em", { withTimezone: true }),
     revogadoPor: uuid("revogado_por"),
+    /**
+     * Aberturas do link (decisão 42). Uma nova visita só conta se a anterior tiver mais de
+     * 10 minutos, para recarregar a página não inflar a contagem nem o log.
+     */
+    abertoEm: timestamp("aberto_em", { withTimezone: true }),
+    ultimaAberturaEm: timestamp("ultima_abertura_em", { withTimezone: true }),
+    aberturas: integer("aberturas").notNull().default(0),
     criadoPor: uuid("criado_por").notNull(),
     criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
   },

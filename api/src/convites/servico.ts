@@ -148,6 +148,55 @@ export async function buscarConviteValido(
   return c ?? null;
 }
 
+/** Visitas ao link a menos disto da anterior não contam (recarregar a página não infla nada). */
+export const INTERVALO_ABERTURA_MIN = 10;
+
+/**
+ * Registra que o link de um convite válido foi aberto (decisão 42): primeira abertura, última
+ * e contagem, com log `convite.aberto`. Nada é gravado para link inválido, vencido, usado ou
+ * cancelado, nem para uma nova visita a menos de INTERVALO_ABERTURA_MIN da anterior.
+ */
+export async function registrarAbertura(db: Db, segredo: string, token: string, ip: string) {
+  if (token.length < 20 || token.length > 200) return;
+  await db.transaction(async (tx) => {
+    const [c] = await tx
+      .update(convite)
+      .set({
+        abertoEm: sql`coalesce(${convite.abertoEm}, now())`,
+        ultimaAberturaEm: sql`now()`,
+        aberturas: sql`${convite.aberturas} + 1`,
+      })
+      .where(
+        and(
+          eq(convite.tokenHash, hashDoToken(token, segredo)),
+          isNull(convite.usadoEm),
+          isNull(convite.revogadoEm),
+          gt(convite.expiraEm, sql`now()`),
+          sql`(${convite.ultimaAberturaEm} is null or ${convite.ultimaAberturaEm} < now() - make_interval(mins => ${INTERVALO_ABERTURA_MIN}))`,
+        ),
+      )
+      .returning({
+        id: convite.id,
+        // Convite de vinculado: o espaço de destino. Convite de titular: o espaço de quem convidou
+        // (o mesmo do log `convite.criado`), para a abertura aparecer no log de quem convidou.
+        // Colunas por extenso: `usuario` também tem `criado_por`.
+        titularId: sql<string>`coalesce("convite"."titular_id", (select u.titular_id from usuario u where u.id = "convite"."criado_por"))`,
+        aberturas: convite.aberturas,
+      });
+    if (!c) return;
+    await registrarLog(tx, {
+      acao: "convite.aberto",
+      usuarioId: null,
+      titularId: c.titularId,
+      entidade: "convite",
+      entidadeId: c.id,
+      ip,
+      antes: { aberturas: c.aberturas - 1 },
+      depois: { aberturas: c.aberturas },
+    });
+  });
+}
+
 export async function listarConvites(db: Db) {
   const linhas = await db
     .select({
@@ -159,6 +208,9 @@ export async function listarConvites(db: Db) {
       expiraEm: convite.expiraEm,
       usadoEm: convite.usadoEm,
       revogadoEm: convite.revogadoEm,
+      abertoEm: convite.abertoEm,
+      ultimaAberturaEm: convite.ultimaAberturaEm,
+      aberturas: convite.aberturas,
     })
     .from(convite)
     .orderBy(desc(convite.criadoEm))

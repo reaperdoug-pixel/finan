@@ -52,6 +52,9 @@ export async function convitesPendentes(db: Db, titularId: string) {
       expiraEm: convite.expiraEm,
       criadoEm: convite.criadoEm,
       permissoes: convite.permissoes,
+      abertoEm: convite.abertoEm,
+      ultimaAberturaEm: convite.ultimaAberturaEm,
+      aberturas: convite.aberturas,
     })
     .from(convite)
     .where(

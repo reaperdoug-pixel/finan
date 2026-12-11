@@ -146,6 +146,8 @@ Mostra um convite por e-mail, o mais recente, até a pessoa aceitar:
 - **Aguardando aceite**, com a data em que vence, e o botão **Cancelar** (pede a sua senha);
 - **Expirado** ou **Cancelado**, com o botão **Gerar de novo**, que abre o convite já preenchido e mostra um link novo.
 
+Cada convite diz também se o link já foi aberto: "link ainda não aberto", "link aberto em 11/12/2026, 09:12" ou "link aberto 3 vezes, a última em…". Abrir de novo em menos de 10 minutos (recarregar a página, por exemplo) não conta outra vez. Cada abertura também fica no **Log**, como "convite.aberto", feita por "quem recebeu o convite". O mesmo aviso aparece nos convites de vinculado, em **Acessos** e em **Pessoas**.
+
 Os titulares ainda não gerenciam os próprios convites nem redefinem senhas: isso está planejado em `docs/PROXIMA-VERSAO.md`.
 
 ## 7. Esqueceu a senha
@@ -161,7 +163,7 @@ O app não envia e-mail de recuperação. Se o problema é só a trava por senha
 
 ## 8. Log
 
-A tela **Log** mostra quem fez o quê e quando: logins, cadastros, edições, inativações, reativações, convites, limites, redefinições de senha e mudanças de permissão. O titular vê o log do próprio espaço, o vinculado só com permissão e o admin vê tudo. Ninguém consegue alterar ou apagar o log.
+A tela **Log** mostra quem fez o quê e quando: logins, cadastros, edições, inativações, reativações, convites (criados, abertos e aceitos), limites, redefinições de senha e mudanças de permissão. O titular vê o log do próprio espaço, o vinculado só com permissão e o admin vê tudo. Ninguém consegue alterar ou apagar o log.
 
 ## 9. Dicas
 

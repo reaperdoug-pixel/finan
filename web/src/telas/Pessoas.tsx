@@ -4,7 +4,7 @@ import { DialogoSenha } from "../componentes/DialogoSenha";
 import { LinkConvite } from "../componentes/LinkConvite";
 import { useMe } from "../sessao";
 import { Modal } from "../componentes/Modal";
-import { ACOES_TELA as ACOES, limiteAtingido, MODULOS_TELA as MODULOS, textoAcessos, type UsoAcessos } from "../acessos";
+import { ACOES_TELA as ACOES, limiteAtingido, MODULOS_TELA as MODULOS, textoAbertura, textoAcessos, type AberturaConvite, type UsoAcessos } from "../acessos";
 import type { Acao, Modulo, Permissoes } from "../tipos";
 
 interface Vinculado {
@@ -13,7 +13,7 @@ interface Vinculado {
   ativo: boolean;
   permissoes: Permissoes;
 }
-interface ConvitePendente {
+interface ConvitePendente extends AberturaConvite {
   id: string;
   email: string;
   expiraEm: string;
@@ -142,7 +142,9 @@ export function Pessoas() {
             {convites.map((c) => (
               <li key={c.id}>
                 {c.email}
-                <span className="meta">expira em {new Date(c.expiraEm).toLocaleString("pt-BR")}</span>
+                <span className="meta">
+                  expira em {new Date(c.expiraEm).toLocaleString("pt-BR")} · {textoAbertura(c)}
+                </span>
               </li>
             ))}
           </ul>

@@ -92,6 +92,13 @@
       "when": 1796944950952,
       "tag": "0012_limite_vinculados",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796948623676,
+      "tag": "0013_convite_aberturas",
+      "breakpoints": true
     }
   ]
 }

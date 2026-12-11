@@ -36,7 +36,8 @@ export function Log() {
               <strong>{l.acao}</strong>
               <span className="meta">
                 <span>{new Date(l.ocorridoEm).toLocaleString("pt-BR")}</span>
-                <span>{l.usuario ?? "sistema"}</span>
+                {/* Sem usuário: quem abriu um convite ainda não tem conta; o resto é do sistema. */}
+                <span>{l.usuario ?? (l.acao === "convite.aberto" ? "quem recebeu o convite" : "sistema")}</span>
                 {l.entidade ? <span>{l.entidade}</span> : null}
               </span>
             </li>

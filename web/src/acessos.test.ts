@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { limiteAtingido, resumoPermissoes, textoAcessos } from "./acessos";
+import { limiteAtingido, resumoPermissoes, textoAbertura, textoAcessos } from "./acessos";
 import type { Modulo, Permissoes } from "./tipos";
 
 function permissoes(marcar: Partial<Record<Modulo, Partial<Record<"ver" | "cadastrar" | "alterar" | "excluir", boolean>>>>) {
@@ -40,5 +40,16 @@ describe("resumoPermissoes", () => {
 
   it("sem nada marcado", () => {
     expect(resumoPermissoes(permissoes({}))).toBe("Sem permissões");
+  });
+});
+
+describe("textoAbertura", () => {
+  it("diz se o link do convite foi aberto, quantas vezes e quando", () => {
+    expect(textoAbertura({ abertoEm: null, ultimaAberturaEm: null, aberturas: 0 })).toBe("link ainda não aberto");
+    const t = "2026-12-11T12:12:00Z";
+    expect(textoAbertura({ abertoEm: t, ultimaAberturaEm: t, aberturas: 1 })).toMatch(/^link aberto em 11\/12\/2026/);
+    expect(textoAbertura({ abertoEm: t, ultimaAberturaEm: t, aberturas: 3 })).toMatch(
+      /^link aberto 3 vezes, a última em 11\/12\/2026/,
+    );
   });
 });
