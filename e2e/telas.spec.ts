@@ -45,7 +45,7 @@ async function confirmarComSenha(
   page: Page,
   o: { senha?: string; recusada?: boolean } = {},
 ): Promise<void> {
-  await dialogo(page).getByLabel("Senha").fill(o.senha ?? E2E_SENHA);
+  await dialogo(page).getByLabel("Senha", { exact: true }).fill(o.senha ?? E2E_SENHA);
   await dialogo(page).getByRole("button", { name: "Confirmar" }).click();
   if (!o.recusada) await expect(dialogo(page)).toHaveCount(0);
 }
@@ -430,6 +430,40 @@ test.describe("telas", () => {
     await expect(page.getByRole("heading", { name: /^Realizado e previsto em / })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Para onde foi o dinheiro" })).toBeVisible();
     await expect(page.getByText("Ainda não há lançamentos para analisar")).toHaveCount(0);
+
+    // O gráfico mensal é um único ponto de tabulação: as setas trocam o mês anunciado.
+    const serieMensal = page.getByRole("region", { name: /^Últimos \d+ meses$/ });
+    const grafico = serieMensal.getByRole("group", { name: /^Gráfico de receitas, despesas e resultado/ });
+    const anuncio = serieMensal.getByRole("status");
+    await grafico.focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(anuncio).toHaveText(/^\S.*: receitas R\$.*, despesas R\$.*, resultado [+−]?R\$/);
+    const mesAnterior = await anuncio.textContent();
+    await page.keyboard.press("ArrowRight");
+    await expect(anuncio).not.toHaveText(mesAnterior ?? "");
+    // Na coluna do meio (menos espaço dos dois lados) o conteúdo do tooltip não vaza da caixa.
+    await page.keyboard.press("Home");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    const tooltipMeio = serieMensal.locator(".graf-tooltip");
+    await expect(tooltipMeio).toBeVisible();
+    expect(await tooltipMeio.evaluate((t) => t.scrollWidth - t.clientWidth)).toBeLessThanOrEqual(0);
+    await page.keyboard.press("Escape");
+    await expect(anuncio).toHaveText("");
+
+    // Com valores ocultos, nada de valor no anúncio, no eixo, no cabeçalho ou no tooltip.
+    const ocultar = page.getByRole("button", { name: "Ocultar", exact: true });
+    await ocultar.click();
+    await grafico.focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(anuncio).toHaveText(/: valores ocultos$/);
+    const tooltip = serieMensal.locator(".graf-tooltip");
+    await expect(tooltip).toBeVisible();
+    await expect(serieMensal).not.toContainText(/R\$\s*\d/);
+    await page.keyboard.press("Escape");
+    await expect(tooltip).toHaveCount(0);
+    await page.getByRole("button", { name: "Mostrar", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Ocultar", exact: true })).toBeVisible();
 
     await page.getByLabel("Visão por conta").selectOption({ label: conta });
     const gastos = page.getByRole("region", { name: "Para onde foi o dinheiro" });

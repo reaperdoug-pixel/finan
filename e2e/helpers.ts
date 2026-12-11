@@ -8,6 +8,6 @@ export async function entrar(
 ): Promise<void> {
   if (o.irAoLogin !== false) await page.goto("/login");
   await page.getByLabel("E-mail").fill(o.email ?? E2E_EMAIL);
-  await page.getByLabel("Senha").fill(o.senha ?? E2E_SENHA);
+  await page.getByLabel("Senha", { exact: true }).fill(o.senha ?? E2E_SENHA);
   await page.getByRole("button", { name: "Entrar" }).click();
 }

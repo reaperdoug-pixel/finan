@@ -951,37 +951,99 @@ h2 {
   font-size: 0.8125rem;
   color: var(--hero-apoio);
 }
-.pn-folego .pn-folego-dias {
+/* Cabeçalhos com selo/pílula de estado à direita */
+.pn-res-cab,
+.pn-folego-cab {
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--s-2);
-  font-family: var(--display);
-  font-size: 1.125rem;
-  font-weight: 500;
-  color: var(--hero-apoio);
-  margin-bottom: 10px;
 }
-.pn-folego-dias strong {
-  font-family: var(--mono);
-  font-size: 2.5rem;
-  font-weight: 500;
-  letter-spacing: -0.025em;
-  line-height: 1;
-  color: var(--hero-marca);
+.pn-res-cab {
+  margin-bottom: var(--s-2);
 }
-.pn-regua {
-  display: grid;
-  grid-template-columns: repeat(30, minmax(0, 1fr));
-  gap: 2px;
-  height: 14px;
+.pn-folego-cab {
   margin-bottom: var(--s-3);
 }
-.pn-regua i {
-  border-radius: 2px;
-  background: var(--hero-chip);
+.pn-res-cab h2,
+.pn-folego-cab h3 {
+  margin: 0;
 }
-.pn-regua i.on {
-  background: var(--hero-marca);
+/* Fio superior de 2 px na cor do estado do mês (sem brilho nem sombra colorida) */
+.pn-hero-analises::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--linha-forte);
+}
+.pn-hero-analises.superavit::before {
+  background: var(--receita);
+}
+.pn-hero-analises.deficit::before {
+  background: var(--despesa);
+}
+/* Medidor em arco do fôlego (SVG decorativo; o texto diz tudo) */
+.pn-arco {
+  position: relative;
+  width: 100%;
+  max-width: 12rem;
+  margin-inline: auto;
+}
+.pn-arco svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  fill: none;
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+.pn-arco .trilho {
+  stroke: var(--hero-chip);
+}
+.pn-arco .progresso.bom {
+  stroke: var(--receita);
+}
+.pn-arco .progresso.aviso {
+  stroke: var(--aviso);
+}
+.pn-arco .progresso.ruim {
+  stroke: var(--despesa);
+}
+.pn-folego .pn-arco-valor {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  justify-items: center;
+  line-height: 1;
+  color: var(--hero-apoio);
+}
+.pn-arco-valor strong {
+  font-family: var(--mono);
+  font-size: 2rem;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  color: var(--hero-tinta);
+}
+.pn-arco-valor span {
+  margin-top: 2px;
+  font-size: 0.75rem;
+}
+.pn-folego .pn-arco-legenda {
+  max-width: 12rem;
+  margin-top: var(--s-1);
+  margin-inline: auto;
+  text-align: center;
+  font-size: 0.6875rem;
+}
+.pn-folego-compl {
+  white-space: nowrap;
+}
+.pn-folego .pn-folego-insight {
+  margin-top: var(--s-3);
+  color: var(--hero-tinta);
+  font-variant-numeric: tabular-nums;
 }
 .pn-comparativo {
   margin: 6px 0 var(--s-5);
@@ -1046,6 +1108,10 @@ h2 {
 .pn-delta.ruim {
   color: var(--despesa);
   background: color-mix(in srgb, var(--despesa) 12%, transparent);
+}
+.pn-delta.aviso {
+  color: var(--aviso);
+  background: var(--aviso-fraco);
 }
 
 /* Grade de 2 colunas do Painel */
@@ -1253,7 +1319,7 @@ h2 {
   background: var(--tinta);
 }
 .pn-legenda i.listrado {
-  background: repeating-linear-gradient(45deg, var(--tinta) 0 2px, transparent 2px 4px);
+  background: repeating-linear-gradient(-45deg, var(--tinta) 0 2px, transparent 2px 4px);
 }
 .pn-legenda i.linha-leg {
   width: 14px;
@@ -1305,14 +1371,22 @@ h2 {
   font-size: 0.875rem;
 }
 .pn-categorias .pn-duplo .pn-trilho i.r,
-.pn-categorias .pn-empilhado i.r,
 .pn-cat-receita .pn-trilho i,
 .pn-cat-receita.pn-card li:first-child .pn-trilho i {
   background: var(--receita);
 }
-.pn-categorias .pn-duplo .pn-trilho i.d,
-.pn-categorias .pn-empilhado i.d {
+.pn-categorias .pn-duplo .pn-trilho i.d {
   background: var(--despesa);
+}
+/* Barra empilhada (Realizado e previsto): a cor vem da linha (.d/.r), nunca do
+   destaque de "primeiro item" das listas de categoria. O seletor
+   .pn-trilho.pn-empilhado (0,4,1) vence `li:first-child .pn-trilho i` (0,3,2)
+   sem !important, e só a cor de fundo é definida para não apagar o listrado. */
+.pn-categorias .pn-trilho.pn-empilhado i.r {
+  background-color: var(--receita);
+}
+.pn-categorias .pn-trilho.pn-empilhado i.d {
+  background-color: var(--despesa);
 }
 .pn-empilhado {
   display: flex;
@@ -1323,7 +1397,7 @@ h2 {
   flex: none;
   border-radius: 0;
 }
-.pn-empilhado i.previsto {
+.pn-categorias .pn-trilho.pn-empilhado i.previsto {
   background-image: repeating-linear-gradient(
     -45deg,
     color-mix(in srgb, var(--superficie) 70%, transparent) 0 4px,
@@ -1396,49 +1470,38 @@ h2 {
   }
 }
 
-/* Gráficos SVG interativos */
-.graf-detalhe {
+/* Gráficos SVG interativos (série mensal: barras + linha do resultado do mês) */
+.graf-cab {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-2) 18px;
-  padding: 10px 14px;
-  margin-bottom: var(--s-3);
-  border-radius: var(--raio-ctrl);
-  background: var(--sobre);
-  border: 1px solid var(--linha);
-  font-size: 0.8125rem;
-}
-.graf-detalhe-mes {
-  font-weight: 500;
-  color: var(--tinta);
-  margin-right: auto;
-}
-.graf-detalhe-par {
-  display: inline-flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 0 4px;
 }
-.graf-detalhe-par small {
-  color: var(--apagado);
-  font-size: 0.75rem;
+.graf-cab-mes {
+  color: var(--tinta-suave);
+  font-weight: 500;
 }
-.graf-detalhe-par strong {
+.graf-cab-valor {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
-  font-size: 0.8125rem;
   font-weight: 500;
 }
-.graf-detalhe-par strong.receita {
+.graf-cab-valor.receita {
   color: var(--receita);
 }
-.graf-detalhe-par strong.despesa {
+.graf-cab-valor.despesa {
   color: var(--despesa);
 }
 
 .graf-svg-wrap {
+  position: relative;
   width: 100%;
-  overflow: hidden;
+  border-radius: var(--raio-ctrl);
+  outline: none;
+}
+.graf-svg-wrap:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 4px;
 }
 .graf-svg {
   width: 100%;
@@ -1451,7 +1514,7 @@ h2 {
   stroke-dasharray: 3 4;
   stroke-width: 1;
 }
-.graf-eixo {
+.graf-zero {
   stroke: var(--linha-forte);
   stroke-width: 1;
 }
@@ -1459,27 +1522,23 @@ h2 {
   fill: var(--apagado);
   font-family: var(--mono);
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 .graf-col {
   cursor: pointer;
-  outline: none;
 }
 .graf-col-fundo {
   fill: transparent;
   transition: fill var(--m-in) var(--ease);
 }
-.graf-col:hover .graf-col-fundo,
-.graf-col:focus-visible .graf-col-fundo,
 .graf-col.ativo .graf-col-fundo {
   fill: color-mix(in srgb, var(--acento) 8%, transparent);
 }
 .graf-barra {
-  opacity: 0.42;
   transition: opacity var(--m-in) var(--ease);
 }
-.graf-col.ativo .graf-barra,
-.graf-col:hover .graf-barra {
-  opacity: 1;
+.graf-col.esmaecido .graf-barra {
+  opacity: 0.45;
 }
 .graf-mes-txt {
   fill: var(--apagado);
@@ -1492,33 +1551,20 @@ h2 {
   fill: var(--tinta);
   font-weight: 500;
 }
-.graf-saldo-txt {
-  fill: var(--apagado);
-  font-family: var(--mono);
-  font-size: 11px;
-}
-.graf-col.ativo .graf-saldo-txt.r {
-  fill: var(--receita);
-  font-weight: 500;
-}
-.graf-col.ativo .graf-saldo-txt.d {
-  fill: var(--despesa);
-  font-weight: 500;
-}
 .graf-linha-grupo {
   pointer-events: none;
 }
 .graf-linha-saldo {
   fill: none;
-  stroke: var(--acento);
-  stroke-width: 2;
+  stroke: var(--tinta);
+  stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
-  opacity: 0.85;
+  opacity: 0.9;
 }
 .graf-ponto-saldo {
   fill: var(--superficie);
-  stroke: var(--acento);
+  stroke: var(--tinta);
   stroke-width: 2;
   transition: r var(--m-in) var(--ease);
 }
@@ -1526,10 +1572,63 @@ h2 {
   stroke: var(--despesa);
 }
 .graf-ponto-saldo.ativo {
-  fill: var(--acento);
+  fill: var(--tinta);
 }
 .graf-ponto-saldo.neg.ativo {
   fill: var(--despesa);
+}
+.pn-legenda i.linha-leg.resultado {
+  background: var(--tinta);
+}
+
+/* Tooltip opaco do mês: superfície existente, fio de 1px, sem vidro nem brilho */
+.graf-tooltip {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: var(--raio-ctrl);
+  background: var(--superficie-2);
+  border: 1px solid var(--linha-forte);
+  color: var(--tinta);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  pointer-events: none;
+}
+.graf-tooltip-mes {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.graf-tooltip dl {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+.graf-tooltip dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 10px;
+}
+.graf-tooltip dt {
+  color: var(--apagado);
+  white-space: nowrap;
+}
+.graf-tooltip dd {
+  margin: 0;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.graf-tooltip dd.receita {
+  color: var(--receita);
+}
+.graf-tooltip dd.despesa {
+  color: var(--despesa);
 }
 
 /* Rosca SVG */
@@ -1656,6 +1755,12 @@ h2 {
   display: inline-flex;
   align-items: center;
   gap: var(--s-2);
+}
+.prev-rotulo .cat-dot.r {
+  background: var(--receita);
+}
+.prev-rotulo .cat-dot.d {
+  background: var(--despesa);
 }
 .mov-conta-item strong {
   font-weight: 500;

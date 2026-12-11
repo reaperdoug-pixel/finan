@@ -9,7 +9,17 @@ import {
   GraficoSerieMensal,
 } from "../componentes/Graficos";
 import { mesPorExtenso } from "../painel-alertas";
-import { calcularFolego, destaqueDeCategorias } from "../painel-insights";
+import {
+  calcularFolego,
+  destaqueDeCategorias,
+  diasDoFolegoExibidos,
+  ESCALA_FOLEGO_DIAS,
+  estadoDoResultado,
+  fracaoDoArco,
+  statusDoFolego,
+  type EstadoResultado,
+  type StatusFolego,
+} from "../painel-insights";
 import { mascararValor, usePrivacidade } from "../privacidade";
 import type { Painel as DadosPainel } from "../tipos";
 
@@ -120,15 +130,21 @@ function ResultadoEFolego({ p }: { p: DadosPainel }) {
   const pctReceita = soma === 0 ? 0 : (p.atual.receitas / soma) * 100;
   const aPagar = p.previstosDoMes.despesas - p.previstosDoMes.receitas;
   const folego = calcularFolego(p);
+  // Com valores ocultos, o sinal do resultado também é dado sensível: selo e fio ficam neutros.
+  const estado = oculto ? "equilibrio" : estadoDoResultado(resultado);
+  const selo = oculto ? SELO_OCULTO : SELO_RESULTADO[estado];
 
   return (
     <section
-      className={`pn-card pn-hero pn-hero-analises ${resultado < 0 ? "negativo" : "positivo"}`}
+      className={`pn-card pn-hero pn-hero-analises ${estado}`}
       aria-labelledby="pn-resultado-t"
     >
       <div className="pn-hero-res">
-        <h2 id="pn-resultado-t">Resultado de {mesPorExtenso(p.mes)}</h2>
-        <p className={`pn-grande ${resultado < 0 ? "despesa" : "receita"}`}>
+        <div className="pn-res-cab">
+          <h2 id="pn-resultado-t">Resultado de {mesPorExtenso(p.mes)}</h2>
+          <span className={`pn-delta ${selo.classe}`}>{selo.texto}</span>
+        </div>
+        <p className={`pn-grande ${selo.cor}`}>
           {resultado < 0 && !oculto ? "−" : ""}
           {mascararValor(formatBRL(Math.abs(resultado)), oculto)}
         </p>
@@ -167,29 +183,90 @@ function ResultadoEFolego({ p }: { p: DadosPainel }) {
         </dl>
       </div>
       {folego ? (
-        <div className="pn-folego">
-          <h3>Fôlego do saldo</h3>
-          <p className="pn-folego-dias">
-            <strong>{folego.dias > 365 ? "365+" : folego.dias}</strong>{" "}
-            {folego.dias === 1 ? "dia" : "dias"}
-          </p>
-          <div className="pn-regua" aria-hidden="true">
-            {Array.from({ length: 30 }, (_, i) => (
-              <i key={i} className={i < Math.min(30, folego.dias) ? "on" : undefined} />
-            ))}
-          </div>
-          <p>
-            No ritmo de gastos de {mesPorExtenso(p.mes)} (
-            {mascararValor(formatBRL(folego.ritmoDiario), oculto)} por dia), o saldo de{" "}
-            {mascararValor(formatBRL(folego.saldo), oculto)} cobre{" "}
-            {folego.dias > 365
-              ? "mais de um ano"
-              : `${folego.dias} ${folego.dias === 1 ? "dia" : "dias"}`}
-            . O medidor cheio equivale a 30 dias.
-          </p>
-        </div>
+        <MedidorFolego
+          dias={folego.dias}
+          ritmoDiario={folego.ritmoDiario}
+          resultado={resultado}
+          oculto={oculto}
+        />
       ) : null}
     </section>
+  );
+}
+
+const SELO_RESULTADO: Record<EstadoResultado, { texto: string; classe: string; cor: string }> = {
+  superavit: { texto: "Superávit no mês", classe: "bom", cor: "receita" },
+  deficit: { texto: "Déficit no mês", classe: "ruim", cor: "despesa" },
+  equilibrio: { texto: "Equilíbrio no mês", classe: "neutro", cor: "" },
+};
+
+const SELO_OCULTO = { texto: "Resultado do mês", classe: "neutro", cor: "" };
+
+const STATUS_FOLEGO: Record<StatusFolego, { texto: string; classe: string }> = {
+  critico: { texto: "Crítico", classe: "ruim" },
+  atencao: { texto: "Atenção", classe: "aviso" },
+  saudavel: { texto: "Saudável", classe: "bom" },
+};
+
+/* Semicírculo de raio 50 (viewBox 120×66); o progresso usa pathLength=100. */
+const ARCO_D = "M 10 60 A 50 50 0 0 1 110 60";
+
+function MedidorFolego({
+  dias,
+  ritmoDiario,
+  resultado,
+  oculto,
+}: {
+  dias: number;
+  ritmoDiario: number;
+  resultado: number;
+  oculto: boolean;
+}) {
+  const status = STATUS_FOLEGO[statusDoFolego(dias)];
+  const preenchido = Math.round(fracaoDoArco(dias) * 100);
+  return (
+    <div className="pn-folego">
+      <div className="pn-folego-cab">
+        <h3>Fôlego do saldo</h3>
+        <span className={`pn-delta ${status.classe}`}>
+          <span className="so-leitor">Situação: </span>
+          {status.texto}
+        </span>
+      </div>
+      <div className="pn-arco">
+        <svg viewBox="0 0 120 66" aria-hidden="true" focusable="false">
+          <path className="trilho" d={ARCO_D} />
+          {preenchido > 0 ? (
+            <path
+              className={`progresso ${status.classe}`}
+              d={ARCO_D}
+              pathLength={100}
+              strokeDasharray={`${preenchido} 100`}
+            />
+          ) : null}
+        </svg>
+        <p className="pn-arco-valor">
+          <strong>{diasDoFolegoExibidos(dias)}</strong>
+          <span>{dias === 1 ? "dia" : "dias"}</span>
+        </p>
+      </div>
+      <p className="pn-arco-legenda">escala de {ESCALA_FOLEGO_DIAS} dias</p>
+      <p className="pn-folego-insight">
+        Gasto médio: {mascararValor(formatBRL(ritmoDiario), oculto)}/dia
+        {/* Com valores ocultos o complemento revelaria o sinal do resultado: omitido. */}
+        {oculto ? null : resultado < 0 ? (
+          <span className="pn-folego-compl">
+            {" "}
+            · Faltam {mascararValor(formatBRL(-resultado), oculto)} para zerar o mês
+          </span>
+        ) : resultado > 0 ? (
+          <span className="pn-folego-compl">
+            {" "}
+            · Sobra de {mascararValor(formatBRL(resultado), oculto)} no mês
+          </span>
+        ) : null}
+      </p>
+    </div>
   );
 }
 
@@ -229,6 +306,7 @@ function PrevistoRealizado({ p }: { p: DadosPainel }) {
             <li key={l.id}>
               <div className="pn-linha">
                 <span className="prev-rotulo">
+                  <i className={`cat-dot ${l.id}`} aria-hidden="true" />
                   <strong>{l.rotulo}</strong>
                   {total > 0 ? <span className="pn-delta neutro">{pct}% realizado</span> : null}
                 </span>

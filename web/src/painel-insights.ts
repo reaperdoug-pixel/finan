@@ -32,6 +32,40 @@ export function calcularFolego(p: Painel): Folego | null {
   };
 }
 
+/** Dias que enchem o medidor em arco do fôlego. */
+export const ESCALA_FOLEGO_DIAS = 30;
+
+export type StatusFolego = "critico" | "atencao" | "saudavel";
+
+/** Classifica o fôlego: 0–6 dias crítico, 7–14 atenção, 15 ou mais saudável. */
+export function statusDoFolego(dias: number): StatusFolego {
+  if (dias <= 6) return "critico";
+  if (dias <= 14) return "atencao";
+  return "saudavel";
+}
+
+/** Fração preenchida do arco (0 a 1): min(dias, 30) / 30, nunca negativa. */
+export function fracaoDoArco(dias: number): number {
+  return Math.min(Math.max(dias, 0), ESCALA_FOLEGO_DIAS) / ESCALA_FOLEGO_DIAS;
+}
+
+/** Acima deste número de dias o fôlego é exibido como "365+". */
+export const LIMITE_FOLEGO_DIAS = 365;
+
+/** Número exibido no centro do arco: acima de um ano vira "365+". */
+export function diasDoFolegoExibidos(dias: number): string {
+  return dias > LIMITE_FOLEGO_DIAS ? `${LIMITE_FOLEGO_DIAS}+` : String(dias);
+}
+
+export type EstadoResultado = "superavit" | "deficit" | "equilibrio";
+
+/** Estado do resultado do mês (centavos): positivo, negativo ou zero. */
+export function estadoDoResultado(resultado: number): EstadoResultado {
+  if (resultado > 0) return "superavit";
+  if (resultado < 0) return "deficit";
+  return "equilibrio";
+}
+
 /** Frase de leitura das despesas por categoria. `null` quando não há o que comparar. */
 export function destaqueDeCategorias(p: Painel): string | null {
   const lista = (p.despesasPorCategoria ?? []).filter((c) => c.valor > 0);

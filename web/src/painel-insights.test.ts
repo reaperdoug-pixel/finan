@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { calcularFolego, destaqueDeCategorias } from "./painel-insights";
+import {
+  calcularFolego,
+  destaqueDeCategorias,
+  diasDoFolegoExibidos,
+  estadoDoResultado,
+  fracaoDoArco,
+  LIMITE_FOLEGO_DIAS,
+  statusDoFolego,
+} from "./painel-insights";
 import type { Painel } from "./tipos";
 
 function base(sobre: Partial<Painel> = {}): Painel {
@@ -118,5 +126,55 @@ describe("destaqueDeCategorias", () => {
   it("menos de duas categorias, ou sem permissão, não gera frase", () => {
     expect(destaqueDeCategorias(base({ despesasPorCategoria: [cat("1", "A", 100, 0)] }))).toBeNull();
     expect(destaqueDeCategorias(base({ despesasPorCategoria: null }))).toBeNull();
+  });
+});
+
+describe("statusDoFolego", () => {
+  it.each([
+    [0, "critico"],
+    [6, "critico"],
+    [7, "atencao"],
+    [14, "atencao"],
+    [15, "saudavel"],
+    [30, "saudavel"],
+    [365, "saudavel"],
+    [1000, "saudavel"],
+  ] as const)("%i dias → %s", (dias, status) => {
+    expect(statusDoFolego(dias)).toBe(status);
+  });
+});
+
+describe("fracaoDoArco", () => {
+  it.each([
+    [0, 0],
+    [6, 6 / 30],
+    [7, 7 / 30],
+    [14, 14 / 30],
+    [15, 0.5],
+    [30, 1],
+    [365, 1],
+    [1000, 1],
+  ])("%i dias → %s", (dias, fracao) => {
+    expect(fracaoDoArco(dias)).toBeCloseTo(fracao, 10);
+  });
+  it("nunca fica negativa", () => {
+    expect(fracaoDoArco(-5)).toBe(0);
+  });
+});
+
+describe("diasDoFolegoExibidos", () => {
+  it("mostra o número até 365 e 365+ acima disso", () => {
+    expect(diasDoFolegoExibidos(0)).toBe("0");
+    expect(diasDoFolegoExibidos(30)).toBe("30");
+    expect(diasDoFolegoExibidos(LIMITE_FOLEGO_DIAS)).toBe("365");
+    expect(diasDoFolegoExibidos(LIMITE_FOLEGO_DIAS + 1)).toBe("365+");
+  });
+});
+
+describe("estadoDoResultado", () => {
+  it("superávit, déficit ou equilíbrio conforme o sinal em centavos", () => {
+    expect(estadoDoResultado(1)).toBe("superavit");
+    expect(estadoDoResultado(-1)).toBe("deficit");
+    expect(estadoDoResultado(0)).toBe("equilibrio");
   });
 });

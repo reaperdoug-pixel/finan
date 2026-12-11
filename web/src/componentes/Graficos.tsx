@@ -1,22 +1,21 @@
 import { formatBRL } from "@finan/shared";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { formatarMes } from "../formato";
+import {
+  anuncioDoMes,
+  caminhoBarra,
+  eixoCompacto,
+  escalaY,
+  posicaoTooltip,
+  posicaoY,
+  proximoIndice,
+  resultadoComSinal,
+} from "../grafico-escala";
 import { mesPorExtenso, variacao } from "../painel-alertas";
-import { mascararValor, usePrivacidade } from "../privacidade";
+import { mascararValor, usePrivacidade, VALOR_OCULTO } from "../privacidade";
 import type { GastoPorCategoria, MovimentoDaConta, Painel as DadosPainel } from "../tipos";
 
-/** Formata centavos de forma compacta para o eixo Y (ex.: "R$ 4,5k", "R$ 800"). */
-function eixoCompacto(centavos: number): string {
-  const reais = centavos / 100;
-  if (Math.abs(reais) >= 1_000_000) {
-    return `R$ ${(reais / 1_000_000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}M`;
-  }
-  if (Math.abs(reais) >= 1_000) {
-    return `R$ ${(reais / 1_000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}k`;
-  }
-  return `R$ ${Math.round(reais).toLocaleString("pt-BR")}`;
-}
-
+/** Mês por extenso curto para o rótulo do eixo X (ex.: "dez"). */
 function mesCurto(aaaaMm: string): string {
   const [y, m] = aaaaMm.split("-").map(Number) as [number, number];
   return new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" })
@@ -24,14 +23,24 @@ function mesCurto(aaaaMm: string): string {
     .replace(".", "");
 }
 
-/** Calcula um topo "bonito" para o eixo Y (múltiplo limpo de 1, 2, 2.5 ou 5). */
-function topoBonito(maximoCentavos: number): number {
-  if (maximoCentavos <= 0) return 100_00;
-  const reais = maximoCentavos / 100;
-  const pot = 10 ** Math.floor(Math.log10(reais));
-  const norm = reais / pot;
-  const passo = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10;
-  return Math.round(passo * pot * 100);
+/** Largura do SVG acompanha o cartão (1 unidade = 1 px), para o texto não encolher no celular. */
+function useLarguraDoElemento(padrao: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [largura, setLargura] = useState(padrao);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const medir = () => {
+      const w = Math.round(el.getBoundingClientRect().width);
+      if (w > 0) setLargura(w);
+    };
+    medir();
+    if (typeof ResizeObserver === "undefined") return;
+    const obs = new ResizeObserver(medir);
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+  return [ref, largura] as const;
 }
 
 /** Variação em %, colorida pelo significado (subir despesa é ruim, subir receita é bom). */
@@ -58,209 +67,258 @@ export function Delta({
   );
 }
 
+
 /**
- * Gráfico SVG interativo dos últimos 6 meses:
- * - Linhas de grade sutis e eixo Y formatado em R$
- * - Barras sólidas de Receitas e Despesas (opacidade diferencia o mês selecionado)
- * - Linha de tendência do saldo líquido (receitas - despesas) quando positivo
- * - Painel/tooltip instantâneo ao passar o mouse, focar ou tocar em qualquer mês
+ * Gráfico SVG dos últimos meses, feito à mão:
+ * - Barras sólidas de Receitas e Despesas (só o topo arredondado) nascendo da linha de zero
+ * - Linha do resultado do mês (receitas − despesas) na mesma escala, em segmentos retos e com
+ *   negativos de verdade: o eixo desce abaixo de zero quando algum mês fecha no vermelho
+ * - Cabeçalho compacto com o mês em foco e o resultado dele; detalhe em tooltip sob demanda
+ * - Um único ponto de tabulação: setas ←/→ (Home/End) trocam o mês, Esc fecha o detalhe, e uma
+ *   região aria-live anuncia o mês. O SVG é decorativo (aria-hidden): o conteúdo está no texto.
+ * A matemática de escala e posição fica em `grafico-escala.ts` (testada à parte).
+ *
+ * Sem mês escolhido, o mês corrente fica destacado e o tooltip fechado: o cabeçalho já mostra o
+ * resultado dele, e um tooltip aberto por padrão cobriria as barras sem acrescentar nada.
  */
 export function GraficoSerieMensal({ p }: { p: DadosPainel }) {
   const { oculto } = usePrivacidade();
   const [ativoIdx, setAtivoIdx] = useState<number | null>(null);
+  // A região aria-live só fala quando o mês muda pelo teclado; o hover do mouse não anuncia.
+  const [anunciar, setAnunciar] = useState(false);
+  const [wrapRef, W] = useLarguraDoElemento(560);
   const serie = p.serie;
-  const maxBruto = Math.max(0, ...serie.flatMap((m) => [m.receitas, m.despesas]));
-  const topo = topoBonito(maxBruto);
+  const n = serie.length;
+  const resultados = serie.map((m) => m.receitas - m.despesas);
+  const escala = escalaY(serie.flatMap((m, i) => [m.receitas, m.despesas, resultados[i] ?? 0]));
+  const temDados = serie.some((m) => m.receitas !== 0 || m.despesas !== 0);
 
-  // Dimensões do viewBox SVG (escala limpa em qualquer largura)
-  const W = 560;
-  const H = 220;
-  const padEsq = 58;
-  const padDir = 14;
-  const padTopo = 18;
-  const padBase = 44;
-  const largGraf = W - padEsq - padDir;
-  const altGraf = H - padTopo - padBase;
-  const colW = largGraf / Math.max(1, serie.length);
-  const barW = Math.min(22, Math.max(10, colW * 0.27));
-  const gapBar = 4;
+  // Dimensões em px reais (o viewBox acompanha a largura medida do cartão).
+  const H = W < 480 ? 224 : 252;
+  const rotulosEixo = escala.marcas.map((v) => (oculto ? "••" : eixoCompacto(v)));
+  const padEsq = Math.ceil(14 + 6.8 * Math.max(4, ...rotulosEixo.map((r) => r.length)));
+  const padDir = 6;
+  const padTopo = 12;
+  const padBase = 26;
+  const area = { topo: padTopo, altura: H - padTopo - padBase };
+  const largGraf = Math.max(1, W - padEsq - padDir);
+  const colW = largGraf / Math.max(1, n);
+  const barW = Math.min(22, Math.max(6, colW * 0.27));
+  const gapBar = 3;
+  const y = (v: number) => posicaoY(v, escala, area);
+  const yZero = y(0);
+  const centro = (i: number) => padEsq + colW * i + colW / 2;
 
-  const yDe = (valor: number) => {
-    const clamped = Math.max(0, Math.min(topo, valor));
-    return padTopo + altGraf - (clamped / topo) * altGraf;
-  };
-  const hDe = (valor: number) => {
-    if (valor <= 0) return 0;
-    return Math.max(3, (valor / topo) * altGraf);
-  };
+  const idxAtual = serie.findIndex((m) => m.mes === p.mes);
+  const idxPadrao = idxAtual >= 0 ? idxAtual : n - 1;
+  const idxFocado = ativoIdx ?? idxPadrao;
+  const itemFocado = serie[idxFocado];
+  const resFocado = itemFocado ? itemFocado.receitas - itemFocado.despesas : 0;
 
-  const grades = [0, 0.5, 1];
-  const idxFocado = ativoIdx ?? serie.findIndex((m) => m.mes === p.mes);
-  const itemFocado = idxFocado >= 0 ? serie[idxFocado] : serie[serie.length - 1];
-
-  // Pontos da linha de resultado líquido (ancorada na faixa positiva ou na base quando negativo)
-  const pontosLinha = serie.map((m, i) => {
-    const cx = padEsq + colW * i + colW / 2;
-    const saldo = m.receitas - m.despesas;
-    const cy = yDe(Math.max(0, saldo));
-    return { cx, cy, saldo };
+  const pontos = serie.map((_, i) => {
+    const r = resultados[i] ?? 0;
+    return { cx: centro(i), cy: y(r), r };
   });
-  const dLinha = pontosLinha
-    .map((pt, i) => `${i === 0 ? "M" : "L"} ${pt.cx.toFixed(1)} ${pt.cy.toFixed(1)}`)
+  const dLinha = pontos
+    .map((pt, i) => `${i === 0 ? "M" : "L"}${pt.cx.toFixed(1)} ${pt.cy.toFixed(1)}`)
     .join(" ");
+
+  const tooltip =
+    ativoIdx !== null && itemFocado
+      ? posicaoTooltip({
+          centroX: centro(ativoIdx),
+          meiaLarguraBarras: barW + gapBar / 2,
+          larguraGrafico: W,
+          limiteEsq: padEsq,
+          larguraMin: 150,
+        })
+      : null;
+
+  const aoTeclar = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape") {
+      if (ativoIdx !== null) {
+        e.preventDefault();
+        setAtivoIdx(null);
+        setAnunciar(false);
+      }
+      return;
+    }
+    const prox = proximoIndice(ativoIdx ?? idxPadrao, e.key, n);
+    if (prox === null) return;
+    e.preventDefault();
+    setAtivoIdx(prox);
+    setAnunciar(true);
+  };
+
+  // Com valores ocultos, nem a cor revela o sinal do resultado; zero fica neutro.
+  const classeResultado = (r: number) => (oculto || r === 0 ? "" : r > 0 ? "receita" : "despesa");
+  const textoResultado = (r: number) => (oculto ? VALOR_OCULTO : resultadoComSinal(r));
 
   return (
     <section className="pn-card pn-serie-card" aria-labelledby="pn-serie-t">
       <div className="pn-titulo">
         <div>
-          <h2 id="pn-serie-t">Últimos {serie.length} meses</h2>
-          <p className="pn-subtitulo">Passe o mouse ou toque em um mês para ver o detalhe</p>
+          <h2 id="pn-serie-t">Últimos {n} meses</h2>
+          {itemFocado ? (
+            <p className="pn-subtitulo graf-cab">
+              <span className="graf-cab-mes">{formatarMes(itemFocado.mes)}</span>
+              <span aria-hidden="true"> · </span>
+              <span>Resultado </span>
+              <strong className={`graf-cab-valor ${classeResultado(resFocado)}`}>
+                {textoResultado(resFocado)}
+              </strong>
+            </p>
+          ) : null}
         </div>
         <span className="pn-legenda" aria-hidden="true">
-          <i className="r" /> Receitas <i className="d" /> Despesas <i className="linha-leg" /> Saldo
+          <i className="r" /> Receitas <i className="d" /> Despesas{" "}
+          <i className="linha-leg resultado" /> Resultado do mês
         </span>
       </div>
 
-      {itemFocado ? (
-        <div className="graf-detalhe" aria-live="polite">
-          <span className="graf-detalhe-mes">{formatarMes(itemFocado.mes)}</span>
-          <span className="graf-detalhe-par">
-            <small>Receitas</small>
-            <strong className="receita">{mascararValor(formatBRL(itemFocado.receitas), oculto)}</strong>
-          </span>
-          <span className="graf-detalhe-par">
-            <small>Despesas</small>
-            <strong className="despesa">{mascararValor(formatBRL(itemFocado.despesas), oculto)}</strong>
-          </span>
-          <span className="graf-detalhe-par">
-            <small>Resultado</small>
-            <strong className={itemFocado.receitas >= itemFocado.despesas ? "receita" : "despesa"}>
-              {!oculto ? (itemFocado.receitas < itemFocado.despesas ? "−" : "+") : ""}
-              {mascararValor(formatBRL(Math.abs(itemFocado.receitas - itemFocado.despesas)), oculto)}
-            </strong>
-          </span>
-        </div>
-      ) : null}
-
-      <div className="graf-svg-wrap" onMouseLeave={() => setAtivoIdx(null)}>
-        <svg
-          className="graf-svg"
-          viewBox={`0 0 ${W} ${H}`}
-          role="img"
-          aria-label={`Gráfico de receitas e despesas dos últimos ${serie.length} meses`}
-        >
-          {grades.map((g) => {
-            const y = padTopo + altGraf * (1 - g);
+      <div
+        ref={wrapRef}
+        className="graf-svg-wrap"
+        role="group"
+        tabIndex={n > 0 ? 0 : -1}
+        aria-label={`Gráfico de receitas, despesas e resultado dos últimos ${n} meses. Use as setas para trocar de mês.`}
+        onKeyDown={aoTeclar}
+        onFocus={(e) => {
+          // Foco por teclado abre o detalhe no mês destacado; clique/toque escolhe o mês no onClick.
+          let porTeclado = false;
+          try {
+            porTeclado = e.currentTarget.matches(":focus-visible");
+          } catch {
+            porTeclado = false;
+          }
+          if (ativoIdx === null && porTeclado) {
+            setAtivoIdx(idxPadrao);
+            setAnunciar(true);
+          }
+        }}
+        onBlur={() => {
+          setAtivoIdx(null);
+          setAnunciar(false);
+        }}
+        onMouseLeave={() => {
+          if (document.activeElement !== wrapRef.current) {
+            setAtivoIdx(null);
+            setAnunciar(false);
+          }
+        }}
+      >
+        <svg className="graf-svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+          {escala.marcas.map((v, k) => {
+            const yy = y(v);
             return (
-              <g key={g}>
+              <g key={v}>
                 <line
                   x1={padEsq}
                   x2={W - padDir}
-                  y1={y}
-                  y2={y}
-                  className={g === 0 ? "graf-eixo" : "graf-grade"}
+                  y1={yy}
+                  y2={yy}
+                  className={v === 0 ? "graf-zero" : "graf-grade"}
                 />
-                <text x={padEsq - 8} y={y + 4} textAnchor="end" className="graf-eixo-txt">
-                  {oculto ? "••" : eixoCompacto(Math.round(topo * g))}
+                <text x={padEsq - 8} y={yy + 4} textAnchor="end" className="graf-eixo-txt">
+                  {rotulosEixo[k]}
                 </text>
               </g>
             );
           })}
 
           {serie.map((m, i) => {
-            const x0 = padEsq + colW * i;
-            const cx = x0 + colW / 2;
-            const ehAtual = m.mes === p.mes;
-            const destacado = ativoIdx === null ? ehAtual : ativoIdx === i;
-            const hr = hDe(m.receitas);
-            const hd = hDe(m.despesas);
-            const yr = padTopo + altGraf - hr;
-            const yd = padTopo + altGraf - hd;
-            const saldo = m.receitas - m.despesas;
+            const cx = centro(i);
+            const ehAtual = i === idxAtual;
+            const destacado = i === idxFocado;
+            const esmaecido = ativoIdx !== null && !destacado;
+            const dReceita = caminhoBarra(cx - barW - gapBar / 2, y(m.receitas), barW, yZero);
+            const dDespesa = caminhoBarra(cx + gapBar / 2, y(m.despesas), barW, yZero);
             return (
               <g
                 key={m.mes}
-                className={`graf-col${destacado ? " ativo" : ""}${ehAtual ? " atual" : ""}`}
-                tabIndex={0}
-                role="button"
-                aria-label={
-                  oculto
-                    ? formatarMes(m.mes)
-                    : `${formatarMes(m.mes)}: receitas ${formatBRL(m.receitas)}, despesas ${formatBRL(m.despesas)}`
-                }
-                onMouseEnter={() => setAtivoIdx(i)}
-                onFocus={() => setAtivoIdx(i)}
-                onClick={() => setAtivoIdx(i)}
+                className={`graf-col${destacado ? " ativo" : ""}${ehAtual ? " atual" : ""}${esmaecido ? " esmaecido" : ""}`}
+                onMouseEnter={() => {
+                  setAtivoIdx(i);
+                  setAnunciar(false);
+                }}
+                onClick={() => {
+                  setAtivoIdx(i);
+                  setAnunciar(false);
+                }}
               >
                 <rect
-                  x={x0 + 4}
+                  x={padEsq + colW * i + 2}
                   y={padTopo - 4}
-                  width={colW - 8}
-                  height={altGraf + 8}
-                  rx={10}
+                  width={Math.max(0, colW - 4)}
+                  height={area.altura + padBase}
+                  rx={8}
                   className="graf-col-fundo"
                 />
-                {hr > 0 ? (
-                  <rect
-                    x={cx - barW - gapBar / 2}
-                    y={yr}
-                    width={barW}
-                    height={hr}
-                    rx={4}
-                    fill="var(--receita)"
-                    className="graf-barra"
-                  />
-                ) : null}
-                {hd > 0 ? (
-                  <rect
-                    x={cx + gapBar / 2}
-                    y={yd}
-                    width={barW}
-                    height={hd}
-                    rx={4}
-                    fill="var(--despesa)"
-                    className="graf-barra"
-                  />
-                ) : null}
-                <text x={cx} y={padTopo + altGraf + 18} textAnchor="middle" className="graf-mes-txt">
+                {dReceita ? <path d={dReceita} fill="var(--receita)" className="graf-barra" /> : null}
+                {dDespesa ? <path d={dDespesa} fill="var(--despesa)" className="graf-barra" /> : null}
+                <text x={cx} y={H - 8} textAnchor="middle" className="graf-mes-txt">
                   {mesCurto(m.mes)}
-                </text>
-                <text
-                  x={cx}
-                  y={padTopo + altGraf + 34}
-                  textAnchor="middle"
-                  className={`graf-saldo-txt ${saldo >= 0 ? "r" : "d"}`}
-                >
-                  {oculto
-                    ? "••"
-                    : `${saldo >= 0 ? "+" : "−"}${Math.round(Math.abs(saldo) / 100).toLocaleString("pt-BR")}`}
                 </text>
               </g>
             );
           })}
 
-          {maxBruto > 0 ? (
-            <g className="graf-linha-grupo" aria-hidden="true">
+          {temDados ? (
+            <g className="graf-linha-grupo">
               <path d={dLinha} className="graf-linha-saldo" pathLength={1} />
-              {pontosLinha.map((pt, i) => {
-                const destacado = ativoIdx === i || (ativoIdx === null && serie[i]?.mes === p.mes);
+              {pontos.map((pt, i) => {
+                const destacado = i === idxFocado;
                 return (
                   <circle
                     key={serie[i]?.mes ?? i}
                     cx={pt.cx}
                     cy={pt.cy}
-                    r={destacado ? 4.5 : 3}
-                    className={`graf-ponto-saldo${pt.saldo < 0 ? " neg" : ""}${destacado ? " ativo" : ""}`}
+                    r={destacado ? 4.5 : 3.25}
+                    className={`graf-ponto-saldo${!oculto && pt.r < 0 ? " neg" : ""}${destacado ? " ativo" : ""}`}
                   />
                 );
               })}
             </g>
           ) : null}
         </svg>
+
+        {tooltip && itemFocado ? (
+          <div
+            className={`graf-tooltip ${tooltip.lado}`}
+            aria-hidden="true"
+            style={{
+              [tooltip.lado === "direita" ? "left" : "right"]: tooltip.deslocamento,
+              top: padTopo,
+              maxWidth: tooltip.larguraMax,
+            }}
+          >
+            <strong className="graf-tooltip-mes">{formatarMes(itemFocado.mes)}</strong>
+            <dl>
+              <div>
+                <dt>Receitas</dt>
+                <dd className="receita">{mascararValor(formatBRL(itemFocado.receitas), oculto)}</dd>
+              </div>
+              <div>
+                <dt>Despesas</dt>
+                <dd className="despesa">{mascararValor(formatBRL(itemFocado.despesas), oculto)}</dd>
+              </div>
+              <div>
+                <dt>Resultado</dt>
+                <dd className={classeResultado(resFocado)}>{textoResultado(resFocado)}</dd>
+              </div>
+            </dl>
+          </div>
+        ) : null}
       </div>
 
+      <p className="so-leitor" role="status">
+        {anunciar && ativoIdx !== null && itemFocado
+          ? anuncioDoMes(formatarMes(itemFocado.mes), itemFocado, oculto)
+          : ""}
+      </p>
+
       <table className="so-leitor">
-        <caption>Receitas e despesas por mês</caption>
+        <caption>Receitas, despesas e resultado por mês</caption>
         <thead>
           <tr>
             <th>Mês</th>
@@ -275,7 +333,7 @@ export function GraficoSerieMensal({ p }: { p: DadosPainel }) {
               <td>{formatarMes(m.mes)}</td>
               <td>{mascararValor(formatBRL(m.receitas), oculto)}</td>
               <td>{mascararValor(formatBRL(m.despesas), oculto)}</td>
-              <td>{mascararValor(formatBRL(m.receitas - m.despesas), oculto)}</td>
+              <td>{textoResultado(m.receitas - m.despesas)}</td>
             </tr>
           ))}
         </tbody>

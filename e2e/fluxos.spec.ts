@@ -48,7 +48,7 @@ test.describe.serial("fluxos principais", () => {
     await expect(linha.getByText(/R\$\s*12,50/)).toBeVisible();
 
     await linha.getByRole("button", { name: "Inativar" }).click();
-    await page.getByLabel("Senha").fill(E2E_SENHA);
+    await page.getByLabel("Senha", { exact: true }).fill(E2E_SENHA);
     await page.getByRole("button", { name: "Confirmar" }).click();
     await expect(linha).toHaveCount(0);
 
@@ -57,7 +57,7 @@ test.describe.serial("fluxos principais", () => {
     const inativo = page.locator("li").filter({ hasText: lancamento });
     await expect(inativo).toBeVisible();
     await inativo.getByRole("button", { name: "Reativar" }).click();
-    await page.getByLabel("Senha").fill(E2E_SENHA);
+    await page.getByLabel("Senha", { exact: true }).fill(E2E_SENHA);
     await page.getByRole("button", { name: "Confirmar" }).click();
     await expect(inativo).toHaveCount(0);
 
