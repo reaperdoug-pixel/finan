@@ -61,6 +61,7 @@ Gráficos dos últimos 6 meses, para onde foi e de onde veio o dinheiro, fixas �
 - Tem ordem: para inativar uma categoria, primeiro inative os lançamentos e as subcategorias dela. Uma conta só é inativada sem lançamentos ativos. Se faltar algo, o app explica o motivo.
 - Para desfazer, abra **Inativos** e use **Reativar**. Lá aparecem lançamentos, categorias, contas, contatos e usuários inativos. Um lançamento só volta se a categoria e a conta dele estiverem ativas.
 - Vinculados também podem ser reativados direto na tela **Pessoas**. Reativar ocupa de novo uma vaga do limite de acessos.
+- Espaços inteiros de titulares são inativados e reativados na tela **Titulares** (seção 6).
 
 ## 5. Dar acesso a outras pessoas
 
@@ -71,17 +72,22 @@ Os dois jeitos são por **convite**. Ninguém recebe senha de você: a pessoa ab
 | tenha as próprias finanças, sem ver as minhas | **Titular** | só o admin | Configurações → **Titulares** |
 | trabalhe nas minhas finanças, só no que eu liberar | **Vinculado** | o admin, ou o titular do espaço dentro do limite dele | Configurações → **Pessoas** |
 
+**Regras de todo convite**
+- O link vale **7 dias** e só pode ser usado **uma vez**. Ele aparece uma única vez na tela: copie na hora.
+- O app não envia nada sozinho: mande o link por WhatsApp, e-mail ou outro canal.
+
 ### Usuário independente (titular)
 
 Para um amigo que vai controlar as próprias finanças. Ele ganha um espaço separado, com categorias, contas e lançamentos próprios. Ele não vê nada seu, e você também não vê os lançamentos dele no uso normal.
 
 1. Configurações → **Titulares** → **Novo convite**.
 2. Preencha o **e-mail** da pessoa e o **nome do espaço** (ex.: "Finanças do João").
-3. **Gerar convite**. O link aparece uma única vez: copie na hora.
-4. Envie o link por WhatsApp, e-mail ou outro canal. O app não envia nada sozinho.
-5. A pessoa abre o link, define a senha e entra. O espaço dela já começa com as categorias padrão.
+3. **Gerar convite**, copie o link e envie.
+4. A pessoa abre o link, define a senha e entra. O espaço dela já começa com as categorias padrão.
 
-Depois disso, ela pode convidar vinculados para o espaço dela, **até o limite que você definir** (veja abaixo), mas não pode convidar outros titulares. Um titular novo começa com limite 0: ele só consegue convidar alguém depois que você liberar.
+Enquanto a pessoa não aceita, o convite fica em **Convites de titular**. Depois que ela aceita, o espaço dela aparece em **Espaços** (seção 6).
+
+Um titular novo começa com **limite 0**: ele só consegue convidar vinculados para o espaço dele depois que você liberar (seção 6). Titular nunca convida outro titular.
 
 ### Usuário que trabalha nos meus dados (vinculado)
 
@@ -100,45 +106,53 @@ Para quem divide as contas com você, um contador ou alguém que só lança desp
 
 "Alterar" e "Inativar" não valem sem "Ver" no mesmo módulo; o app recusa a combinação.
 
-**Mudar ou tirar o acesso:** na tela **Pessoas**, mude as permissões (vale na hora, sem a pessoa entrar de novo) ou **Inative** o usuário. As duas ações pedem a sua senha, e nada é apagado.
+**Mudar ou tirar o acesso:** na tela **Pessoas**, mude as **Permissões** (vale na hora, sem a pessoa entrar de novo) ou **Inative** o usuário. As duas ações pedem a sua senha, e nada é apagado.
 
-### Painel do admin na tela Titulares
+**Quem é titular** também usa a tela **Pessoas** para o próprio espaço. Ela mostra "Acessos liberados: X de Y". No limite, o botão **Novo convite** fica desabilitado, com o aviso para pedir mais ao administrador.
 
-Só você (admin) vê esta tela.
+## 6. Painel do admin (tela Titulares)
 
-- **Cada espaço** mostra o e-mail do dono e o uso: "Usa desde 01/12/2026 · último acesso 10/12/2026, 14:30 · 8 logins". Quem ainda não entrou aparece como "nunca entrou".
-- **Convites de titular** mostram um por e-mail, o mais recente, até a pessoa aceitar (aí ela passa para Espaços):
-  - **Aguardando aceite**, com a data em que vence, e o botão **Cancelar** (pede a sua senha).
-  - **Expirado** ou **Cancelado**, com o botão **Gerar de novo**, que abre o convite já preenchido e mostra um link novo.
-- **Redefinir senha** gera o link de nova senha do titular; dentro de **Acessos**, o mesmo botão aparece para cada vinculado ativo (veja "Regras dos convites").
-- Não existe "Excluir": use **Inativar** (nada se apaga; dá para reativar).
+Só o admin vê a tela **Titulares**. Ela tem duas listas.
 
-Os titulares ainda não gerenciam os próprios convites: isso está em `docs/PROXIMA-VERSAO.md`.
+### Espaços
 
-### Limite de acessos de cada titular (só o admin)
+Cada linha é um espaço (o seu e o de cada titular que aceitou o convite) e mostra:
+- o estado e os acessos: "Ativo · 2 de 3 acessos". Contam os vinculados ativos mais os convites de vinculado ainda pendentes. O seu espaço aparece como "sem limite";
+- o e-mail do dono e o uso: "Usa desde 01/12/2026 · último acesso 10/12/2026, 14:30 · 8 logins". Quem ainda não entrou aparece como "nunca entrou".
 
-Você decide quantas pessoas cada titular pode colocar no espaço dele.
+Botões de cada espaço:
 
-- Em Configurações → **Titulares**, cada espaço mostra quantos acessos usa e o máximo, por exemplo "Ativo · 2 de 3 acessos". Contam os vinculados ativos mais os convites ainda pendentes.
-- **Acessos** abre a lista de quem tem acesso àquele espaço, com o que cada um pode fazer, e os convites pendentes.
-- **Limite** muda o máximo (de 0 a 1000) e pede a sua senha. A mudança fica no Log.
-- Baixar o limite não tira ninguém: só impede novos convites e reativações acima dele.
-- O seu próprio espaço (admin) não tem limite.
+| Botão | O que faz |
+|-------|-----------|
+| **Acessos** | Abre quem tem acesso àquele espaço, com o que cada um pode fazer, e os convites de vinculado pendentes. Ao lado de cada vinculado ativo há **Redefinir senha** |
+| **Limite** | Muda quantos acessos o titular pode liberar (de 0 a 1000). Pede a sua senha e fica no Log. Baixar o limite não tira ninguém: só impede novos convites e reativações acima dele. Não aparece no seu espaço |
+| **Redefinir senha** | Gera o link de nova senha do dono do espaço (seção 7). Não aparece no seu espaço |
+| **Inativar** / **Reativar** | Corta ou devolve o acesso de todos daquele espaço, com a sua senha. É o "excluir" do FINAN: nada se apaga e dá para voltar atrás |
 
-Do lado do titular, a tela **Pessoas** mostra "Acessos liberados: X de Y". No limite, o botão **Novo convite** fica desabilitado, com o aviso para pedir mais ao administrador.
+### Convites de titular
 
-### Regras dos convites
+Mostra um convite por e-mail, o mais recente, até a pessoa aceitar:
+- **Aguardando aceite**, com a data em que vence, e o botão **Cancelar** (pede a sua senha);
+- **Expirado** ou **Cancelado**, com o botão **Gerar de novo**, que abre o convite já preenchido e mostra um link novo.
 
-- O link vale **7 dias** e só pode ser usado **uma vez**. Venceu, gere outro.
-- O app não envia e-mail de recuperação de senha.
-- **Esqueceu a senha (titular):** em Configurações → **Titulares**, botão **Redefinir senha** na linha do espaço. Pede a sua senha e mostra um link que vale uma vez: envie à pessoa, ela abre e cria a senha nova.
-- **Esqueceu a senha (vinculado):** só o admin redefine. No seu espaço, em **Pessoas** → **Redefinir senha**. No espaço de outro titular, em **Titulares** → **Acessos** → **Redefinir senha** ao lado da pessoa. O titular ainda não redefine a senha dos vinculados dele (está em `docs/PROXIMA-VERSAO.md`).
-- **Esqueceu a senha (admin):** pelo comando `npm run admin:redefinir` no servidor (passo a passo em `docs/BACKUP.md`).
+Os titulares ainda não gerenciam os próprios convites nem redefinem senhas: isso está planejado em `docs/PROXIMA-VERSAO.md`.
 
-## 6. Log
+## 7. Esqueceu a senha
 
-A tela **Log** mostra quem fez o quê e quando: logins, cadastros, edições, inativações, reativações, convites e mudanças de permissão. O titular vê o log do próprio espaço, o vinculado só com permissão e o admin vê tudo. Ninguém consegue alterar ou apagar o log.
+O app não envia e-mail de recuperação. Quem redefine é o admin, sempre com a própria senha, e a operação fica no Log. O admin recebe um link que vale uma vez e o envia à pessoa, que abre e cria a senha nova.
 
-## 7. Antes de convidar alguém
+| Quem esqueceu | Onde o admin redefine |
+|---------------|-----------------------|
+| Titular | **Titulares** → **Redefinir senha** na linha do espaço |
+| Vinculado do espaço do admin | **Pessoas** → **Redefinir senha** ao lado da pessoa |
+| Vinculado do espaço de outro titular | **Titulares** → **Acessos** → **Redefinir senha** ao lado da pessoa |
+| O próprio admin | Comando `npm run admin:redefinir` no servidor (passo a passo em `docs/BACKUP.md`) |
 
-Monte o backup externo e teste a restauração (tarefa 16, `docs/BACKUP.md`). Sem isso, um problema na VPS pode levar os dados de todos.
+## 8. Log
+
+A tela **Log** mostra quem fez o quê e quando: logins, cadastros, edições, inativações, reativações, convites, limites, redefinições de senha e mudanças de permissão. O titular vê o log do próprio espaço, o vinculado só com permissão e o admin vê tudo. Ninguém consegue alterar ou apagar o log.
+
+## 9. Dicas
+
+- **A tela parece antiga depois de uma atualização?** Recarregue com **Ctrl+Shift+R** (no celular, feche e abra a aba de novo).
+- **Backup:** monte o backup externo e teste a restauração (tarefa 16, `docs/BACKUP.md`). Sem isso, um problema na VPS pode levar os dados de todos, e já há convites enviados.
