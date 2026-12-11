@@ -190,6 +190,10 @@ function ResultadoEFolego({ p }: { p: DadosPainel }) {
           oculto={oculto}
         />
       ) : null}
+      {/* Assinatura para prints recortados sem a barra lateral (decisão 49): só a palavra, sem endereço. */}
+      <p className="pn-assinatura" aria-hidden="true">
+        FINAN
+      </p>
     </section>
   );
 }

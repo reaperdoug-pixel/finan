@@ -1042,6 +1042,19 @@ h2 {
   text-align: center;
   font-size: 0.6875rem;
 }
+/* Assinatura discreta no rodapé do cartão principal (decisão 49). Cor sólida, sem brilho nem endereço. */
+.pn-hero .pn-assinatura {
+  grid-column: 1 / -1;
+  margin: calc(var(--s-2) * -1) 0 calc(var(--s-3) * -1);
+  justify-self: end;
+  font-family: var(--mono);
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  line-height: 1;
+  color: var(--hero-apoio);
+  user-select: none;
+}
 .pn-folego .pn-folego-insight {
   margin-top: var(--s-3);
   color: var(--hero-tinta);
