@@ -47,4 +47,4 @@ cd /opt/finan/api && sudo -u finan env $(cat /etc/finan/api.env | xargs) /opt/fi
 
 ## Pendente
 
-- Cópia externa do backup (tarefa 16, `docs/BACKUP.md`). Obrigatória antes de convidar alguém. O backup diário na VPS e o teste de restauração foram feitos em 12/12/2026.
+- Aviso de falha do backup (`docs/BACKUP.md`). O backup diário, a cópia externa no Google Drive e o teste de restauração (tarefa 16) foram feitos em 12/12/2026.

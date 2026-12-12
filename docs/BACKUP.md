@@ -49,6 +49,8 @@ Cloud), com o escopo `drive.file`: só enxerga os arquivos que ele mesmo criou.
 - Credenciais em `/var/backups/finan/.rclone/rclone.conf` (usuário `finan`, modo 600), nunca no repositório.
 - Em `/etc/finan/backup.env`: `RCLONE_CONFIG=/var/backups/finan/.rclone/rclone.conf` e
   `BACKUP_DESTINO_RCLONE=finan-drive:finan-backups`.
+- Para autorizar de novo (acesso revogado ou cliente trocado), no computador do administrador:
+  `ssh -t -L 53682:127.0.0.1:53682 finan-vps /root/finan-drive.sh` (`--novo` pede outro Client ID).
 - A chave privada do gpg **não** deve ficar no mesmo Drive dos backups.
 
 ## Testar a restauração (critério da tarefa 16)
@@ -75,7 +77,8 @@ O script nunca sobrescreve um banco existente. Depois aponte `DATABASE_URL` para
   categoria, conta, lancamento e log com a mesma quantidade de linhas da produção.
 - O teste achou um defeito: a conferência do arquivo falhava em máquina sem a chave privada (a VPS).
   Corrigido em `backup.sh` com `gpg --list-only`.
-- **Pendente:** ligar a cópia externa no Google Drive (abaixo). Por enquanto os backups só existem na VPS.
+- Cópia externa no Google Drive ativa. A restauração também foi testada a partir do arquivo baixado do Drive.
+- **Pendente:** aviso quando o backup falhar. Hoje é preciso olhar `systemctl status finan-backup` ou a pasta no Drive.
 
 # Recuperar a senha do administrador
 
