@@ -257,6 +257,42 @@ a {
   fill: var(--marca-verde);
 }
 
+/* Assinatura da DegeHub (decisão 53): pé do menu lateral no computador, fim da folha no celular */
+.assinatura {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--apagado);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+.assinatura svg {
+  flex: none;
+}
+.assinatura p {
+  margin: 0;
+}
+.assinatura strong {
+  color: var(--tinta-suave);
+  font-weight: 600;
+}
+.assinatura-publica {
+  justify-content: center;
+  margin-top: var(--s-1);
+}
+/* Espaço para o botão flutuante do WhatsApp não encostar no texto no celular */
+@media (max-width: 799px) {
+  .assinatura-publica {
+    margin-bottom: 40px;
+  }
+}
+.assinatura-folha {
+  justify-content: center;
+  margin-top: var(--s-6);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--linha);
+}
+
 /* Barra superior */
 .cabeca {
   display: flex;
@@ -2920,6 +2956,12 @@ a:focus-visible {
     align-items: center;
     font-size: 0.75rem;
     color: var(--apagado);
+  }
+  .assinatura-lado {
+    padding: 12px 10px 2px;
+  }
+  .assinatura-folha {
+    display: none;
   }
   .nav-avatar {
     grid-row: 1 / span 2;

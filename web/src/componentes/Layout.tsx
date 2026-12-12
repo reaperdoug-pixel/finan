@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { PrivacidadeProvider, usePrivacidade } from "../privacidade";
 import { rotaInicial } from "../rotas";
 import { useMe, useSessao } from "../sessao";
+import { AssinaturaDegeHub } from "./AssinaturaDegeHub";
 import { BuscaRapida } from "./BuscaRapida";
 import { Icone, type NomeIcone } from "./Icones";
 import { MarcaFinan, NomeFinan } from "./MarcaFinan";
@@ -310,10 +311,12 @@ function LayoutConteudo() {
             </button>
           </span>
         </div>
+        <AssinaturaDegeHub className="assinatura-lado" curta />
       </nav>
 
       <main className="folha">
         <Outlet />
+        <AssinaturaDegeHub className="assinatura-folha" />
       </main>
 
       <BuscaRapida aberto={buscaAberta} aoFechar={() => setBuscaAberta(false)} />

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, ApiErro } from "../api";
 import { AjudaContato } from "../componentes/Ajuda";
+import { AssinaturaDegeHub } from "../componentes/AssinaturaDegeHub";
 import { MarcaFinan, NomeFinan } from "../componentes/MarcaFinan";
 
 export function Convite() {
@@ -77,6 +78,7 @@ export function Convite() {
             assunto="problema com o link do convite"
           />
         ) : null}
+        <AssinaturaDegeHub className="assinatura-publica" />
       </div>
     </div>
   );
@@ -151,6 +153,7 @@ export function Redefinicao() {
             assunto="problema com o link de nova senha"
           />
         ) : null}
+        <AssinaturaDegeHub className="assinatura-publica" />
       </div>
     </div>
   );

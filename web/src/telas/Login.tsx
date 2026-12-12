@@ -7,6 +7,7 @@ import { ApiErro } from "../api";
 import { destinoAposLogin, sessaoExpirou } from "../destino";
 import { rotaInicial } from "../rotas";
 import { useSessao } from "../sessao";
+import { AssinaturaDegeHub } from "../componentes/AssinaturaDegeHub";
 import { MarcaFinan, NomeFinan } from "../componentes/MarcaFinan";
 import { AberturaFinan } from "../componentes/AberturaFinan";
 
@@ -147,6 +148,7 @@ export function Login() {
           texto={erro ? "Não consegue entrar?" : "Precisa de ajuda com seu acesso?"}
           assunto="não consigo entrar"
         />
+        <AssinaturaDegeHub className="assinatura-publica" />
       </div>
     </div>
   );
