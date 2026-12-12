@@ -16,6 +16,8 @@
 #   BACKUP_DIR             padrão /var/backups/finan
 #   BACKUP_RETENCAO_DIAS   padrão 14
 #   BACKUP_DESTINO_EXTERNO opcional: destino do rsync sobre ssh (usuario@host:/caminho/)
+#   BACKUP_DESTINO_RCLONE  opcional: destino do rclone (ex.: finan-drive:finan-backups); usa RCLONE_CONFIG
+#   A retenção vale só para a pasta local: o script nunca apaga nada no destino externo.
 set -euo pipefail
 umask 077
 
@@ -36,9 +38,10 @@ echo "[$(date -Is)] backup de $PGDATABASE iniciado"
 pg_dump --format=custom --no-owner --no-privileges \
   | gpg --batch --yes --trust-model always --encrypt --recipient "$BACKUP_GPG_RECIPIENT" --output "$parcial"
 
-# Conferência: arquivo não vazio e legível como pacote gpg.
+# Conferência: arquivo não vazio e legível como pacote gpg. --list-only é obrigatório: sem ele o gpg
+# tenta descriptografar e falha aqui, porque a chave privada não fica no servidor.
 [[ -s "$parcial" ]] || { echo "backup vazio" >&2; exit 1; }
-gpg --batch --list-packets "$parcial" >/dev/null 2>&1 || { echo "arquivo gpg inválido" >&2; exit 1; }
+gpg --batch --list-only --list-packets "$parcial" >/dev/null 2>&1 || { echo "arquivo gpg inválido" >&2; exit 1; }
 mv "$parcial" "$final"
 trap - EXIT
 echo "[$(date -Is)] gravado: $final ($(du -h "$final" | cut -f1))"
@@ -46,9 +49,15 @@ echo "[$(date -Is)] gravado: $final ($(du -h "$final" | cut -f1))"
 # Cópia externa (se configurada). Falhar aqui falha o backup: cópia só local não basta.
 if [[ -n "${BACKUP_DESTINO_EXTERNO:-}" ]]; then
   rsync --archive --partial -e "ssh -o BatchMode=yes" "$final" "$BACKUP_DESTINO_EXTERNO"
-  echo "[$(date -Is)] copiado para o destino externo"
-else
-  echo "AVISO: BACKUP_DESTINO_EXTERNO não definido; só existe cópia local." >&2
+  echo "[$(date -Is)] copiado para o destino externo (rsync)"
+fi
+if [[ -n "${BACKUP_DESTINO_RCLONE:-}" ]]; then
+  # copy confere tamanho e hash depois do envio, e não remove nada no destino.
+  rclone copy --retries 5 "$final" "$BACKUP_DESTINO_RCLONE"
+  echo "[$(date -Is)] copiado para o destino externo (rclone)"
+fi
+if [[ -z "${BACKUP_DESTINO_EXTERNO:-}${BACKUP_DESTINO_RCLONE:-}" ]]; then
+  echo "AVISO: nenhum destino externo definido; só existe cópia local." >&2
 fi
 
 # Retenção: só arquivos deste script, com mais de N dias.

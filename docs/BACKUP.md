@@ -9,7 +9,8 @@ Decisão 25: backup diário com `pg_dump`, retenção de 14 dias e cópia extern
 2. Faz `pg_dump` em formato custom e **criptografa com a chave pública** (gpg).
    A chave privada **não fica na VPS**: invadir o servidor não dá acesso aos backups.
 3. Confere o arquivo, grava em `/var/backups/finan/finan-AAAAMMDD-HHMMSS.dump.gpg` (modo 600).
-4. Copia para o destino externo por `rsync` sobre ssh (`BACKUP_DESTINO_EXTERNO`). Se a cópia falha, o backup falha.
+4. Copia para o destino externo por `rsync` sobre ssh (`BACKUP_DESTINO_EXTERNO`) ou pelo `rclone`
+   (`BACKUP_DESTINO_RCLONE`). Se a cópia falha, o backup falha. Nada é apagado no destino externo.
 5. Apaga arquivos de backup com mais de 14 dias (só os `finan-*.dump.gpg`).
 
 A conexão usa as variáveis padrão do PostgreSQL (`PGHOST`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`),
@@ -22,11 +23,13 @@ nunca a senha na linha de comando. Use um papel com leitura em tudo (o dono, `fi
 gpg --quick-generate-key "backup@finan" default default 5y
 gpg --export backup@finan > finan-backup.pub     # copie este arquivo para a VPS
 
-# 2) Na VPS, como o usuário finan:
-gpg --import finan-backup.pub
+# 2) Na VPS, no chaveiro do usuário finan, dentro da única pasta em que o serviço pode escrever:
+sudo install -d -o finan -g finan -m 700 /var/backups/finan /var/backups/finan/.gnupg
+sudo -u finan GNUPGHOME=/var/backups/finan/.gnupg gpg --import < finan-backup.pub
 # 3) /etc/finan/backup.env (modo 600, dono root):
 #    PGHOST=127.0.0.1  PGUSER=finan_owner  PGPASSWORD=...  PGDATABASE=finan
-#    BACKUP_GPG_RECIPIENT=backup@finan
+#    GNUPGHOME=/var/backups/finan/.gnupg
+#    BACKUP_GPG_RECIPIENT=<impressão digital da chave>
 #    BACKUP_DESTINO_EXTERNO=usuario@destino:/backups/finan/
 # 4) Instale as unidades e ative:
 sudo cp deploy/finan-backup.{service,timer} /etc/systemd/system/
@@ -35,6 +38,18 @@ sudo systemctl start finan-backup.service && journalctl -u finan-backup -n 20
 ```
 
 Guarde a **chave privada** e a senha dela em dois lugares fora da VPS. Sem ela, não há restauração.
+
+## Cópia externa no Google Drive
+
+Destino escolhido em 12/12/2026. O `rclone` usa um cliente OAuth próprio (projeto `finan-backup` no Google
+Cloud), com o escopo `drive.file`: só enxerga os arquivos que ele mesmo criou.
+
+- O app OAuth precisa estar **Em produção**; em modo de teste a autorização vence em 7 dias. O Google exige
+  a página `web/public/privacidade-backup.html`: não a remova.
+- Credenciais em `/var/backups/finan/.rclone/rclone.conf` (usuário `finan`, modo 600), nunca no repositório.
+- Em `/etc/finan/backup.env`: `RCLONE_CONFIG=/var/backups/finan/.rclone/rclone.conf` e
+  `BACKUP_DESTINO_RCLONE=finan-drive:finan-backups`.
+- A chave privada do gpg **não** deve ficar no mesmo Drive dos backups.
 
 ## Testar a restauração (critério da tarefa 16)
 
@@ -53,11 +68,14 @@ deploy/restaurar.sh --para finan_recuperado finan-AAAAMMDD-HHMMSS.dump.gpg
 
 O script nunca sobrescreve um banco existente. Depois aponte `DATABASE_URL` para o novo banco.
 
-## O que já foi verificado (14/11/2026, banco de teste local)
+## Situação em produção (12/12/2026)
 
-- O backup gera o arquivo criptografado (modo 600), que descriptografa com a chave privada e traz todas as tabelas.
-- **Não verificado ainda:** a restauração completa (`restaurar.sh`) e o envio por `rsync`. A restauração
-  precisa de um papel que crie bancos, que o ambiente local não tem; o destino externo ainda não existe.
+- Timer ativo na VPS (03:30 UTC, 00:30 em Brasília). Primeiro backup feito e legível só com a chave privada.
+- **Restauração completa testada** com `restaurar.sh --verificar` num PostgreSQL temporário: titular, usuario,
+  categoria, conta, lancamento e log com a mesma quantidade de linhas da produção.
+- O teste achou um defeito: a conferência do arquivo falhava em máquina sem a chave privada (a VPS).
+  Corrigido em `backup.sh` com `gpg --list-only`.
+- **Pendente:** ligar a cópia externa no Google Drive (abaixo). Por enquanto os backups só existem na VPS.
 
 # Recuperar a senha do administrador
 

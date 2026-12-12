@@ -10,9 +10,10 @@ Produção em `https://finan.degehub.io` (decisão 39). Ubuntu 24.04, sem Docker
 | Front publicado | `/opt/finan/web/dist`, servido pelo Caddy |
 | API | `finan-api.service` (modelo em `deploy/finan-api.service`), usuário `finan`, só em `127.0.0.1:3000` |
 | Proxy e HTTPS | `/etc/caddy/Caddyfile` (a partir de `deploy/Caddyfile.exemplo`); `/api/*` vai para a API sem o prefixo |
-| Segredos | `/etc/finan/api.env`, `migrate.env`, `limpeza.env`: root, modo 600, lidos só pelo systemd |
+| Segredos | `/etc/finan/api.env`, `migrate.env`, `limpeza.env`, `backup.env`: root, modo 600, lidos só pelo systemd |
 | Banco | `finan`, dono `finan_owner` (migrações e faxina); a API usa `finan_app` |
 | Faxina | `finan-limpeza.timer` (ver `docs/BACKUP.md`) |
+| Backup | `finan-backup.timer`, em `/var/backups/finan`, criptografado (ver `docs/BACKUP.md`) |
 | Firewall | Firewall da Hostinger e `ufw`: 80 e 443 abertos; SSH só da faixa do administrador. Postgres não escuta fora de localhost |
 | SSH | Só por chave: `/etc/ssh/sshd_config.d/00-finan.conf` desliga senha e teclado-interativo (`PermitRootLogin prohibit-password`). Vem antes do `50-cloud-init.conf` porque, no sshd, o primeiro valor lido vale. Sem a chave, o acesso é pelo terminal do navegador no painel da Hostinger |
 
@@ -46,4 +47,4 @@ cd /opt/finan/api && sudo -u finan env $(cat /etc/finan/api.env | xargs) /opt/fi
 
 ## Pendente
 
-- Backup externo e teste de restauração (tarefa 16, `docs/BACKUP.md`). Obrigatório antes de convidar alguém.
+- Cópia externa do backup (tarefa 16, `docs/BACKUP.md`). Obrigatória antes de convidar alguém. O backup diário na VPS e o teste de restauração foram feitos em 12/12/2026.
