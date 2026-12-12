@@ -53,7 +53,7 @@ function IconeConversa({ tamanho = 16 }: { tamanho?: number }) {
 function SeloAdmin() {
   return (
     <span className="suporte-selo" aria-hidden="true">
-      <MarcaFinan tamanho={30} />
+      <MarcaFinan tamanho={28} />
     </span>
   );
 }

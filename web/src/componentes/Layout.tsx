@@ -156,8 +156,8 @@ function LayoutConteudo() {
       <header className="cabeca">
         <p className="marca cabeca-marca">
           <NavLink to={inicio}>
-            <MarcaFinan tamanho={30} />
-            <NomeFinan altura={15} />
+            <MarcaFinan tamanho={24} />
+            <NomeFinan altura={17} />
           </NavLink>
         </p>
 
@@ -251,8 +251,8 @@ function LayoutConteudo() {
       <nav className="nav-lado" aria-label="Seções">
         <p className="marca">
           <NavLink to={inicio}>
-            <MarcaFinan tamanho={36} />
-            <NomeFinan altura={18} />
+            <MarcaFinan tamanho={28} />
+            <NomeFinan altura={20} />
           </NavLink>
         </p>
 

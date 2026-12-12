@@ -1,4 +1,4 @@
-/* FINAN — noite verde disciplinada (decisões 44 e 46):
+/* FINAN — noite verde disciplinada (decisões 44 e 46), com tema claro (decisão 51):
    Rampa neutra fria em degraus opacos com fio de 1px, acento esmeralda (#10b981) sem
    gradientes nem brilho em botões, grade de fundo removida e tipografia Geist + JetBrains Mono. */
 
@@ -50,6 +50,30 @@
   --hero-marca: #34d399;
   --hero-linha: rgba(52, 211, 153, 0.18);
   --hero-chip: rgba(232, 244, 239, 0.08);
+  --hero-fio: inset 0 1px 0 rgba(52, 211, 153, 0.12);
+
+  /* Marca e cores de apoio que mudam com o tema */
+  --marca-verde: #10b981;
+  --erro-tinta: #ff9a9d;
+  --whats: #25d366;
+  --online: #22c55e;
+  --flutuante: #0e1512;
+  --flutuante-hover: #13211a;
+  --ilustra-fundo: #0c1218;
+  --ilustra-traco: #2a3a37;
+  --ilustra-traco-forte: #3d504b;
+
+  /* Luz de fundo, véus e sombras */
+  --luz-fundo: rgba(16, 185, 129, 0.07);
+  --luz-login: rgba(16, 185, 129, 0.14);
+  --veu-menu: rgba(7, 10, 15, 0.78);
+  --veu-dialogo: rgba(7, 10, 15, 0.82);
+  --sombra-menu: 0 18px 40px -12px rgba(0, 0, 0, 0.55);
+  --sombra-dialogo: 0 30px 80px -20px rgba(0, 0, 0, 0.72);
+  --sombra-toast: 0 12px 32px -8px rgba(0, 0, 0, 0.55);
+  --sombra-flutuante: 0 6px 18px rgba(0, 0, 0, 0.45);
+  --sombra-login: 0 24px 60px -28px rgba(0, 0, 0, 0.65);
+  --sombra-hover: 0 14px 28px -16px rgba(0, 0, 0, 0.65);
 
   /* Tipografia */
   --fonte: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -83,6 +107,80 @@
   color-scheme: dark;
 }
 
+/* Tema claro (decisão 51): segue o aparelho e só troca tokens. Cor nova na interface entra
+   como token nos dois blocos; nenhuma cor fixa fora daqui. Contrastes medidos: textos com
+   4,5:1 ou mais, marcas de gráfico com 3:1 ou mais. */
+@media (prefers-color-scheme: light) {
+  :root {
+    --fundo: #f1f5f3;
+    --lateral: #f8faf9;
+    --superficie: #ffffff;
+    --superficie-2: #f4f8f6;
+    --campo: #f8faf9;
+    --sobre: rgba(20, 32, 27, 0.05);
+
+    --tinta: #14201b;
+    --tinta-suave: #34453e;
+    --apagado: #52635b;
+    --placeholder: #66766e;
+    --linha: rgba(20, 32, 27, 0.1);
+    --linha-forte: rgba(20, 32, 27, 0.2);
+    --fio-topo: 0 1px 2px rgba(20, 32, 27, 0.05);
+
+    --acento: #04724f;
+    --acento-hover: #035c40;
+    --acento-sobre: #ffffff;
+    --acento-fraco: rgba(4, 114, 79, 0.09);
+    --acento-fio: rgba(4, 114, 79, 0.32);
+    --receita: #04724f;
+    --despesa: #bd2c35;
+    --perigo: #bd2c35;
+    --aviso: #8a5600;
+    --aviso-fraco: rgba(183, 121, 31, 0.13);
+
+    --graf-1: #059669;
+    --graf-2: #0284c7;
+    --graf-3: #b7791f;
+    --graf-4: #d6336c;
+    --graf-5: #0089a3;
+    --graf-6: #c2410c;
+
+    --hero: #e3f1ea;
+    --hero-2: #e3f1ea;
+    --hero-tinta: #14201b;
+    --hero-apoio: #4a5c54;
+    --hero-receita: #03603f;
+    --hero-despesa: #a8252e;
+    --hero-marca: #04724f;
+    --hero-linha: rgba(4, 114, 79, 0.2);
+    --hero-chip: rgba(20, 32, 27, 0.07);
+    --hero-fio: none;
+
+    --marca-verde: #059669;
+    --erro-tinta: #bd2c35;
+    --whats: #128c4a;
+    --online: #059669;
+    --flutuante: #ffffff;
+    --flutuante-hover: #f4f8f6;
+    --ilustra-fundo: #f4f8f6;
+    --ilustra-traco: #c3d0ca;
+    --ilustra-traco-forte: #9fb0a8;
+
+    --luz-fundo: transparent;
+    --luz-login: transparent;
+    --veu-menu: rgba(20, 32, 27, 0.4);
+    --veu-dialogo: rgba(20, 32, 27, 0.5);
+    --sombra-menu: 0 14px 32px -12px rgba(20, 32, 27, 0.24);
+    --sombra-dialogo: 0 24px 60px -20px rgba(20, 32, 27, 0.32);
+    --sombra-toast: 0 10px 24px -8px rgba(20, 32, 27, 0.3);
+    --sombra-flutuante: 0 4px 12px rgba(20, 32, 27, 0.16);
+    --sombra-login: 0 16px 40px -24px rgba(20, 32, 27, 0.25);
+    --sombra-hover: 0 10px 20px -14px rgba(20, 32, 27, 0.28);
+
+    color-scheme: light;
+  }
+}
+
 * {
   box-sizing: border-box;
 }
@@ -98,7 +196,7 @@ body {
   line-height: 1.55;
   color: var(--tinta);
   background:
-    radial-gradient(70% 40% at 65% -15%, rgba(16, 185, 129, 0.07), transparent 60%),
+    radial-gradient(70% 40% at 65% -15%, var(--luz-fundo), transparent 60%),
     var(--fundo);
   background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
@@ -151,6 +249,12 @@ a {
 }
 .marca-wordmark {
   display: block;
+}
+.marca-tinta {
+  fill: var(--tinta);
+}
+.marca-sobra {
+  fill: var(--marca-verde);
 }
 
 /* Barra superior */
@@ -392,7 +496,7 @@ h2 {
   position: fixed;
   inset: var(--cabeca) 0 0 0;
   z-index: 9;
-  background: rgba(7, 10, 15, 0.78);
+  background: var(--veu-menu);
   display: flex;
   justify-content: flex-end;
   align-items: flex-start;
@@ -404,7 +508,7 @@ h2 {
   background: var(--superficie);
   border: 1px solid var(--linha-forte);
   border-radius: var(--raio);
-  box-shadow: var(--fio-topo), 0 18px 40px -12px rgba(0, 0, 0, 0.55);
+  box-shadow: var(--fio-topo), var(--sombra-menu);
   display: grid;
   gap: 2px;
 }
@@ -807,7 +911,7 @@ h2 {
   padding: var(--s-6);
   background: linear-gradient(180deg, var(--hero), var(--hero-2));
   border-color: var(--hero-linha);
-  box-shadow: inset 0 1px 0 rgba(52, 211, 153, 0.12);
+  box-shadow: var(--hero-fio);
   color: var(--hero-tinta);
 }
 .pn-hero h2 {
@@ -2315,7 +2419,7 @@ a:focus-visible {
 .dialogo {
   position: fixed;
   inset: 0;
-  background: rgba(7, 10, 15, 0.82);
+  background: var(--veu-dialogo);
   display: grid;
   place-items: end center;
   z-index: 10;
@@ -2328,7 +2432,7 @@ a:focus-visible {
   border: 1px solid var(--linha-forte);
   border-bottom: 0;
   border-radius: 20px 20px 0 0;
-  box-shadow: var(--fio-topo), 0 30px 80px -20px rgba(0, 0, 0, 0.72);
+  box-shadow: var(--fio-topo), var(--sombra-dialogo);
   display: grid;
   gap: 0;
   padding: 0;
@@ -2631,7 +2735,7 @@ a:focus-visible {
   color: var(--fundo);
   font-size: 0.875rem;
   font-weight: 500;
-  box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.55);
+  box-shadow: var(--sombra-toast);
 }
 @media (min-width: 800px) {
   .toast {
@@ -2663,7 +2767,7 @@ a:focus-visible {
     font-weight: 500;
     line-height: 1;
     cursor: pointer;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    box-shadow: var(--sombra-flutuante);
     z-index: 6;
   }
   .cabeca-ico,
@@ -2961,7 +3065,7 @@ a:focus-visible {
   align-content: center;
   padding: 40px var(--s-4) var(--s-6);
   background:
-    radial-gradient(90% 45% at 50% -10%, rgba(16, 185, 129, 0.14), transparent 62%),
+    radial-gradient(90% 45% at 50% -10%, var(--luz-login), transparent 62%),
     var(--fundo);
 }
 .login-coluna {
@@ -3007,7 +3111,7 @@ a:focus-visible {
   background: var(--superficie);
   border: 1px solid var(--linha-forte);
   border-radius: var(--raio);
-  box-shadow: var(--fio-topo), 0 24px 60px -28px rgba(0, 0, 0, 0.65);
+  box-shadow: var(--fio-topo), var(--sombra-login);
   padding: 24px;
   display: grid;
   gap: 18px;
@@ -3120,7 +3224,7 @@ a:focus-visible {
   border: 1px solid color-mix(in srgb, var(--despesa) 35%, transparent);
   border-radius: var(--raio-ctrl);
   background: color-mix(in srgb, var(--despesa) 10%, transparent);
-  color: #ff9a9d;
+  color: var(--erro-tinta);
 }
 
 /* Abertura após login */
@@ -3194,11 +3298,11 @@ a:focus-visible {
     transform var(--m-in) var(--ease);
 }
 .ajuda-whats svg {
-  color: #25d366;
+  color: var(--whats);
 }
 .ajuda-whats:hover {
-  border-color: rgba(37, 211, 102, 0.5);
-  background: rgba(37, 211, 102, 0.08);
+  border-color: color-mix(in srgb, var(--whats) 50%, transparent);
+  background: color-mix(in srgb, var(--whats) 8%, transparent);
 }
 @container (max-width: 25rem) {
   .ajuda-whats {
@@ -3243,7 +3347,7 @@ a:focus-visible {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #22c55e;
+  background: var(--online);
   box-shadow: 0 0 0 3px var(--superficie);
 }
 .suporte-quem-txt {
@@ -3299,7 +3403,7 @@ a:focus-visible {
     transform var(--m-in) var(--ease);
 }
 .suporte-btn svg {
-  color: #25d366;
+  color: var(--whats);
 }
 .suporte-btn:hover {
   border-color: var(--acento-fio);
@@ -3321,7 +3425,7 @@ a:focus-visible {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #22c55e;
+  background: var(--online);
 }
 
 .suporte-flutuante {
@@ -3333,22 +3437,22 @@ a:focus-visible {
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 1px solid rgba(37, 211, 102, 0.4);
+  border: 1px solid color-mix(in srgb, var(--whats) 40%, transparent);
   border-radius: 50%;
-  background: #0e1512;
-  color: #25d366;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  background: var(--flutuante);
+  color: var(--whats);
+  box-shadow: var(--sombra-flutuante);
   transition:
     transform var(--m-in) var(--ease),
     background-color var(--m-in) var(--ease),
     border-color var(--m-in) var(--ease);
 }
 .suporte-flutuante:hover {
-  background: #13211a;
-  border-color: #25d366;
+  background: var(--flutuante-hover);
+  border-color: var(--whats);
 }
 .suporte-flutuante:focus-visible {
-  outline: 2px solid #25d366;
+  outline: 2px solid var(--whats);
   outline-offset: 3px;
 }
 @media (max-width: 799px) {
@@ -3465,7 +3569,7 @@ a:focus-visible {
   .pn-atalho-analises:hover,
   .contato-kpi:hover {
     transform: translateY(-2px);
-    box-shadow: var(--fio-topo), 0 14px 28px -16px rgba(0, 0, 0, 0.65);
+    box-shadow: var(--fio-topo), var(--sombra-hover);
   }
   .pn-lista-item:hover .pn-chevron,
   .pn-atalho-analises:hover > svg:last-child,

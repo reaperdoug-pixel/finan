@@ -33,8 +33,8 @@ export function Convite() {
       <div className="login-coluna">
         <header className="login-topo">
           <h1 className="marca">
-            <MarcaFinan tamanho={56} />
-            <NomeFinan altura={26} />
+            <MarcaFinan tamanho={44} />
+            <NomeFinan altura={31} />
           </h1>
           <p className="login-lema">Controle de receitas, despesas e contas</p>
         </header>
@@ -111,8 +111,8 @@ export function Redefinicao() {
       <div className="login-coluna">
         <header className="login-topo">
           <h1 className="marca">
-            <MarcaFinan tamanho={56} />
-            <NomeFinan altura={26} />
+            <MarcaFinan tamanho={44} />
+            <NomeFinan altura={31} />
           </h1>
           <p className="login-lema">Controle de receitas, despesas e contas</p>
         </header>

@@ -64,9 +64,9 @@ export function Login() {
         <header className="login-topo">
           <h1 className="marca">
             <span className="login-emblema" ref={emblema}>
-              <MarcaFinan tamanho={56} />
+              <MarcaFinan tamanho={44} />
             </span>
-            <NomeFinan altura={26} />
+            <NomeFinan altura={31} />
           </h1>
           <p className="login-lema">Controle de receitas, despesas e contas</p>
           <p className="login-selo">Acesso exclusivo</p>

@@ -1,0 +1,16 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>FINAN: logo atual e alternativas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#070a0f;color:#eef2f0;font:15px/1.45 Geist,system-ui,sans-serif;padding:40px;min-width:1720px}
+h1{font-size:28px;font-weight:600;margin:0 0 4px}p{margin:0;color:#95a49f}.g{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-top:28px}
+.c{background:#0f141b;border:1px solid #202830;border-radius:16px;overflow:hidden;display:flex;flex-direction:column}.c.r{border-color:#10b981}
+.c>div{display:flex;align-items:center;justify-content:center;gap:20px}.i{height:220px}.i img{width:150px}.l{height:96px;border-top:1px solid #202830}.l img{height:58px}
+.w{height:110px;background:#f5f7f6}.w img{height:64px}.s{height:80px;border-top:1px solid #202830}.m{height:110px;background:#fff;border-top:1px solid #dde2e0}.m img{height:72px}
+.t{padding:18px;min-height:150px}h2{font-size:17px;font-weight:600;margin:0 0 6px}h2 b{color:#34d399;font-weight:500;font-size:13px}
+.d{display:flex;gap:28px;align-items:center;margin-top:28px}.d img{width:360px;border-radius:16px}
+</style><h1>FINAN: logo atual e cinco alternativas</h1><p>De cima para baixo: ícone do app, assinatura no escuro, assinatura no claro, 64/32/16 px e versão em uma cor.</p>
+<div class="g" id="g"></div><div class="d"><img src="2-sobra-3d.png" alt="Estudo 3D da alternativa 2"><div><h2>Estudo 3D da alternativa 2</h2><p>Só para divulgação ou tela de abertura.<br>A marca oficial continua plana, conforme a decisão 46.</p></div></div>
+<script>
+const C=[['1-no','1. Nó','Evolução da atual: mantém o chanfro e o ponto verde, sem a linha de tendência. Traço com o dobro da força.'],['2-sobra','2. Sobra','A barra de cima é a receita. A do meio é a despesa. O bloco verde é o que sobrou.','recomendada'],['3-moeda','3. Moeda','Uma moeda recortada até virar F. Uma forma só, uma cor só.'],['4-dobra','4. Dobra','Tiras de papel dobradas em 45°, como cédula ou extrato. A mais dinâmica.'],['5-broto','5. Broto','Uma haste e duas folhas formam o F. A mais acolhedora.']];
+let h=`<div class="c"><div class="i"><img src="atual-app.svg"></div><div class="l"><img src="atual-app.svg" style="height:46px"><img src="atual-nome.svg" style="height:24px;margin-left:-8px"></div><div class="w"><img src="atual-app.svg" style="height:52px"><img src="atual-nome.svg" style="height:26px;margin-left:-8px"></div><div class="s"><img src="atual-favicon.svg" width=64><img src="atual-favicon.svg" width=32><img src="atual-favicon.svg" width=16></div><div class="m" style="color:#5d6864">não existe hoje</div><div class="t" style="display:block"><h2>Atual <b>nota 6</b></h2><p>F com linha de tendência e nó. Em 64/32/16 px, o favicon publicado, que é outro desenho.</p></div></div>`;
+for(const[n,t,d,r]of C)h+=`<div class="c ${r?'r':''}"><div class="i"><img src="${n}-icone.svg"></div><div class="l"><img src="${n}-lockup-claro.svg"></div><div class="w"><img src="${n}-lockup.svg"></div><div class="s"><img src="${n}-icone.svg" width=64><img src="${n}-icone.svg" width=32><img src="${n}-icone.svg" width=16></div><div class="m"><img src="${n}-mono.svg"></div><div class="t" style="display:block"><h2>${t} ${r?'<b>'+r+'</b>':''}</h2><p>${d}</p></div></div>`;
+g.innerHTML=h</script></html>

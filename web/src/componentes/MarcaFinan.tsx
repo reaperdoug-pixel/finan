@@ -1,75 +1,45 @@
 /**
- * Emblema do FINAN, flat:
- * - Placa sólida com fio de cabelo; o "F" e a linha de tendência em traço único
- *   na cor do texto, terminando no nó esmeralda do saldo positivo.
- * Sem gradiente, halo ou brilho.
+ * Símbolo do FINAN, "Sobra" (decisão 50): um F em que a barra de cima é a receita,
+ * a do meio é a despesa e o bloco verde é o que sobrou. Duas cores sólidas, vindas dos
+ * tokens do tema. O favicon (web/public/favicon.svg) é um corte próprio para 16 px.
  */
 export function MarcaFinan({ tamanho = 32 }: { tamanho?: number }) {
-  const f = "M22 49V21L27 16H45";
-  const tendencia = "M22 35.5H30.5L38 30.5";
-
   return (
     <svg
       className="marca-svg"
       width={tamanho}
       height={tamanho}
-      viewBox="0 0 64 64"
+      viewBox="42 38 180 180"
       fill="none"
       aria-hidden="true"
       focusable="false"
     >
-      <rect
-        x="1.5"
-        y="1.5"
-        width="61"
-        height="61"
-        rx="16"
-        fill="#0d1318"
-        stroke="#e6f0ec"
-        strokeOpacity="0.14"
-        strokeWidth="1.3"
+      <path
+        className="marca-tinta"
+        d="M56 92A54 54 0 0 1 110 38H208A46 46 0 0 1 162 84H110A8 8 0 0 0 102 92V112H138V158H102V218H56Z"
       />
-      <g stroke="#edf2f0" strokeWidth="4.4" strokeLinejoin="round" strokeLinecap="square">
-        <path d={f} />
-        <path d={tendencia} />
-      </g>
-      <circle cx="40.7" cy="28.7" r="3" fill="#10b981" />
+      <path className="marca-sobra" d="M157 112H208A46 46 0 0 1 162 158H157Z" />
     </svg>
   );
 }
 
-/**
- * Nome "FINAN" desenhado sob medida, em cor sólida:
- * - Chanfros de 45° no "F" e no "I", "A" em chevron (Λ) com núcleo esmeralda
- * Texto acessível preservado para leitores de tela.
- */
-const LETRAS = [
-  "M2 7.2L5.2 4H25L22.8 8.2H6.6V28H2Z",
-  "M9.4 14.2H21.8L19.8 18.4H9.4Z",
-  "M34 5.8L35.8 4H38.8V28H34Z",
-  "M49 28V4H54.2L70.4 21.4V4H75V28H69.8L53.6 10.6V28Z",
-  "M85 28L96.8 4H101.2L113 28H107.8L99 9.8L90.2 28Z",
-  "M123 28V4H128.2L144.4 21.4V4H149V28H143.8L127.6 10.6V28Z",
-];
+/** Nome "finan" em Geist SemiBold, convertido em curvas (viewBox 105 × 33). */
+const NOME =
+  "M3.4 32.0C3.4 25.5 3.4 19.1 3.4 12.6C2.3 12.6 1.1 12.6 0.0 12.6C0.0 11.2 0.0 9.7 0.0 8.2C1.1 8.2 2.3 8.2 3.4 8.2C3.4 7.9 3.4 7.6 3.4 7.3C3.4 5.2 4.0 3.5 5.1 2.2C6.3 1.0 8.2 0.4 10.7 0.4C12.2 0.4 13.8 0.4 15.3 0.4C15.3 1.9 15.3 3.3 15.3 4.8C14.1 4.8 12.9 4.8 11.7 4.8C10.8 4.8 10.2 5.0 9.7 5.5C9.3 6.0 9.1 6.7 9.1 7.6C9.1 7.8 9.1 8.0 9.1 8.2C11.1 8.2 13.0 8.2 15.0 8.2C15.0 9.7 15.0 11.2 15.0 12.6C13.0 12.6 11.1 12.6 9.1 12.6C9.1 19.1 9.1 25.5 9.1 32.0C7.2 32.0 5.3 32.0 3.4 32.0ZM19.9 32.0C19.9 24.1 19.9 16.2 19.9 8.2C21.8 8.2 23.7 8.2 25.6 8.2C25.6 16.2 25.6 24.1 25.6 32.0C23.7 32.0 21.8 32.0 19.9 32.0ZM19.8 5.1C19.8 3.4 19.8 1.7 19.8 0.0C21.8 0.0 23.8 0.0 25.8 0.0C25.8 1.7 25.8 3.4 25.8 5.1C23.8 5.1 21.8 5.1 19.8 5.1ZM31.9 32.0C31.9 24.1 31.9 16.2 31.9 8.2C33.6 8.2 35.4 8.2 37.1 8.2C37.1 9.6 37.2 10.9 37.2 12.3C37.4 11.7 37.7 11.1 38.1 10.6C38.8 9.6 39.7 8.9 40.8 8.4C41.9 7.9 43.1 7.7 44.3 7.7C46.1 7.7 47.6 8.1 48.8 8.9C50.0 9.6 50.9 10.7 51.5 12.0C52.1 13.4 52.4 15.0 52.4 16.7C52.4 21.8 52.4 26.9 52.4 32.0C50.5 32.0 48.6 32.0 46.7 32.0C46.7 27.5 46.7 23.0 46.7 18.6C46.7 17.2 46.6 16.1 46.3 15.2C46.1 14.3 45.6 13.6 45.0 13.1C44.4 12.6 43.6 12.3 42.6 12.3C41.1 12.3 39.9 12.9 39.0 13.9C38.1 15.0 37.6 16.5 37.6 18.6C37.6 23.0 37.6 27.5 37.6 32.0C35.7 32.0 33.8 32.0 31.9 32.0ZM65.6 32.5C63.1 32.5 61.1 32.0 59.5 30.8C58.0 29.7 57.3 28.1 57.3 26.0C57.3 24.0 57.9 22.4 59.2 21.2C60.5 20.1 62.4 19.2 65.0 18.7C67.6 18.2 70.3 17.7 72.9 17.2C72.9 15.5 72.5 14.2 71.7 13.4C71.0 12.5 69.8 12.1 68.3 12.1C67.0 12.1 65.9 12.4 65.1 13.1C64.3 13.7 63.8 14.6 63.5 15.8C61.5 15.7 59.6 15.6 57.7 15.5C58.2 13.0 59.3 11.1 61.2 9.7C63.0 8.4 65.4 7.7 68.3 7.7C71.7 7.7 74.3 8.6 76.0 10.3C77.7 12.0 78.6 14.4 78.6 17.6C78.6 20.5 78.6 23.3 78.6 26.2C78.6 26.8 78.7 27.3 78.9 27.5C79.2 27.7 79.5 27.9 79.9 27.9C80.2 27.9 80.4 27.9 80.7 27.9C80.7 29.2 80.7 30.6 80.7 32.0C80.5 32.1 80.2 32.1 79.8 32.1C79.4 32.2 79.0 32.2 78.6 32.2C77.6 32.2 76.7 32.0 76.0 31.7C75.2 31.4 74.6 30.8 74.2 30.0C74.0 29.6 73.8 29.0 73.7 28.4C73.4 28.9 73.0 29.5 72.5 30.0C71.7 30.8 70.8 31.4 69.6 31.9C68.4 32.3 67.0 32.5 65.6 32.5ZM66.7 28.4C68.0 28.4 69.1 28.1 70.0 27.6C70.9 27.1 71.6 26.4 72.1 25.5C72.6 24.7 72.9 23.6 72.9 22.4C72.9 21.9 72.9 21.5 72.9 21.1C70.9 21.5 68.8 21.9 66.8 22.3C65.5 22.6 64.6 23.0 64.0 23.5C63.5 24.0 63.2 24.7 63.2 25.5C63.2 26.4 63.5 27.1 64.1 27.6C64.7 28.1 65.6 28.4 66.7 28.4ZM84.5 32.0C84.5 24.1 84.5 16.2 84.5 8.2C86.2 8.2 87.9 8.2 89.6 8.2C89.7 9.6 89.7 10.9 89.8 12.3C90.0 11.7 90.3 11.1 90.7 10.6C91.4 9.6 92.3 8.9 93.4 8.4C94.4 7.9 95.6 7.7 96.9 7.7C98.6 7.7 100.1 8.1 101.3 8.9C102.5 9.6 103.4 10.7 104.1 12.0C104.7 13.4 105.0 15.0 105.0 16.7C105.0 21.8 105.0 26.9 105.0 32.0C103.1 32.0 101.2 32.0 99.3 32.0C99.3 27.5 99.3 23.0 99.3 18.6C99.3 17.2 99.2 16.1 98.9 15.2C98.6 14.3 98.2 13.6 97.6 13.1C97.0 12.6 96.2 12.3 95.2 12.3C93.6 12.3 92.4 12.9 91.5 13.9C90.6 15.0 90.2 16.5 90.2 18.6C90.2 23.0 90.2 27.5 90.2 32.0C88.3 32.0 86.4 32.0 84.5 32.0Z";
 
 export function NomeFinan({ altura = 17 }: { altura?: number }) {
-  const largura = Math.round((altura * 151) / 32);
-
   return (
     <span className="marca-nome">
       <svg
         className="marca-wordmark"
-        width={largura}
+        width={Math.round((altura * 105) / 33)}
         height={altura}
-        viewBox="0 0 151 32"
+        viewBox="0 0 105 33"
         fill="none"
         aria-hidden="true"
         focusable="false"
       >
-        {LETRAS.map((d) => (
-          <path key={d} d={d} fill="#edf2f0" />
-        ))}
-        <path d="M94.4 23.4L96 19.6H102L103.6 23.4Z" fill="#10b981" />
+        <path className="marca-tinta" fillRule="evenodd" d={NOME} />
       </svg>
       <span className="so-leitor">FINAN</span>
     </span>

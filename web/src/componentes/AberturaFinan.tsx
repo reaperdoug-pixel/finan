@@ -46,7 +46,7 @@ export function AberturaFinan({
         <MarcaFinan tamanho={TAMANHO} />
       </div>
       <div className="abertura-nome">
-        <NomeFinan altura={30} />
+        <NomeFinan altura={34} />
       </div>
     </div>
   );

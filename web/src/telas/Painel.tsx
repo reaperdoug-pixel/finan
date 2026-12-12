@@ -354,10 +354,10 @@ function IlustracaoComeco() {
   for (let l = 0; l < 4; l++) for (let c = 0; c < 5; c++) if (!(l === 3 && c === 4)) dias.push([c, l]);
   return (
     <svg viewBox="0 0 160 140" width="150" height="132" aria-hidden="true" fill="none">
-      <rect x="10" y="20" width="140" height="112" rx="14" fill="#0c1218" stroke="#2a3a37" strokeWidth="2" />
-      <path d="M10 46h140" stroke="#2a3a37" strokeWidth="2" />
-      <rect x="40" y="8" width="10" height="24" rx="5" fill="#0c1218" stroke="#3d504b" strokeWidth="2" />
-      <rect x="110" y="8" width="10" height="24" rx="5" fill="#0c1218" stroke="#3d504b" strokeWidth="2" />
+      <rect x="10" y="20" width="140" height="112" rx="14" fill="var(--ilustra-fundo)" stroke="var(--ilustra-traco)" strokeWidth="2" />
+      <path d="M10 46h140" stroke="var(--ilustra-traco)" strokeWidth="2" />
+      <rect x="40" y="8" width="10" height="24" rx="5" fill="var(--ilustra-fundo)" stroke="var(--ilustra-traco-forte)" strokeWidth="2" />
+      <rect x="110" y="8" width="10" height="24" rx="5" fill="var(--ilustra-fundo)" stroke="var(--ilustra-traco-forte)" strokeWidth="2" />
       {dias.map(([c, l]) => (
         <rect
           key={`${c}-${l}`}
@@ -366,19 +366,19 @@ function IlustracaoComeco() {
           width="16"
           height="10"
           rx="3"
-          stroke="#2a3a37"
+          stroke="var(--ilustra-traco)"
           strokeWidth="1.6"
         />
       ))}
       <path
         d="M22 108c12-10 20-14 30-9s16 3 26-6 18-6 28-3 20-14 32-34"
-        stroke="#34d399"
+        stroke="var(--graf-1)"
         strokeWidth="3.5"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx="138" cy="56" r="5" fill="#34d399" />
-      <circle cx="138" cy="56" r="10" fill="#34d399" opacity="0.18" />
+      <circle cx="138" cy="56" r="5" fill="var(--graf-1)" />
+      <circle cx="138" cy="56" r="10" fill="var(--graf-1)" opacity="0.18" />
     </svg>
   );
 }
