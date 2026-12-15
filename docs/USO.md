@@ -98,6 +98,9 @@ Gráficos dos últimos 6 meses, para onde foi e de onde veio o dinheiro, fixas �
 ### Busca rápida
 **Ctrl K**, ou a lupa no alto da tela, procura telas, lançamentos, contas e contatos.
 
+### Novidades
+No menu (e na busca rápida), **Novidades** mostra o que mudou em cada versão do app: o que é novo, o que melhorou e o que foi corrigido. O número da versão que você está usando aparece no rodapé do menu; clicar nele também abre as Novidades.
+
 ## 4. Nada se apaga: inativar e reativar
 
 - No FINAN não existe "excluir": existe **Inativar**. O item some das listas e dos totais, mas continua guardado.

@@ -202,6 +202,14 @@ export function BuscaRapida({ aberto, aoFechar }: { aberto: boolean; aoFechar: (
         para: "/titulares",
       });
     }
+    itens.push({
+      id: "tela-novidades",
+      grupo: "Telas",
+      titulo: "Novidades",
+      detalhe: "O que mudou em cada versão",
+      icone: "novidades",
+      para: "/novidades",
+    });
     return itens;
   }, [permissoes, usuario.papel]);
 

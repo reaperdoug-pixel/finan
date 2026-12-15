@@ -33,7 +33,13 @@ set -a; . /etc/finan/migrate.env; set +a
 systemctl restart finan-api
 ```
 
-Confira em seguida: `systemctl is-active finan-api`, a página abre e `GET /api/auth/me` responde 401 sem sessão.
+Confira em seguida: `systemctl is-active finan-api`, a página abre, `GET /api/auth/me` responde 401 sem sessão e `GET /api/health` traz a versão nova (`{ "status": "ok", "versao": "X.Y.Z" }`).
+
+Antes de publicar, a versão sobe e a tela Novidades ganha a entrada da versão (`docs/CONVENCOES.md`, decisão 57). Depois do deploy, marque o commit no git e envie a tag:
+
+```bash
+git tag -a vX.Y.Z -m "Versão X.Y.Z" <commit> && git push origin vX.Y.Z
+```
 
 Se o modelo de unidade ou o Caddyfile mudarem no repositório, copie para `/etc/systemd/system/` ou `/etc/caddy/`, rode `systemctl daemon-reload` ou `caddy validate` e reinicie o serviço.
 

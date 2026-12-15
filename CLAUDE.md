@@ -24,3 +24,4 @@ Se algo pedido contradiz a especificação, pare e pergunte. Não reabra decisõ
 - Mudanças de esquema só por migração versionada.
 - Não adicione dependência sem justificar no PR/commit.
 - Ao terminar uma tarefa, rode lint, tipos e testes e informe o resultado real.
+- Toda entrega que vai ao ar sobe a versão (`shared/src/versao.ts` e `package.json` da raiz) e ganha sua entrada em `web/src/novidades.ts`, em linguagem simples para quem usa o app. Regras em `docs/CONVENCOES.md` (decisão 57).

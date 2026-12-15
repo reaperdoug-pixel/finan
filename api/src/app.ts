@@ -1,4 +1,5 @@
 import cookie from "@fastify/cookie";
+import { VERSAO_APP } from "@finan/shared";
 import Fastify, { LogController, type FastifyInstance } from "fastify";
 import { rotasAuditoria } from "./auditoria/routes.js";
 import { rotasAuth, type AuthConfig } from "./auth/routes.js";
@@ -80,7 +81,8 @@ export function buildApp(cfg: AppConfig): FastifyInstance {
     rotasSuporte(instancia, cfg.suporte ?? null);
   });
 
-  app.get("/health", async () => ({ status: "ok" }));
+  // A versão é pública (aparece também na tela); serve para conferir o que está no ar após o deploy.
+  app.get("/health", async () => ({ status: "ok", versao: VERSAO_APP }));
 
   return app;
 }

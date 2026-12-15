@@ -17,6 +17,7 @@ export type NomeIcone =
   | "pessoas"
   | "log"
   | "titulares"
+  | "novidades"
   | "alerta"
   | "mais"
   | "editar"
@@ -157,6 +158,12 @@ export function Icone({ nome }: { nome: NomeIcone }) {
       return (
         <svg {...svg}>
           <path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14a6.5 6.5 0 0 1 3.5 6" />
+        </svg>
+      );
+    case "novidades":
+      return (
+        <svg {...svg}>
+          <path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4zM18.5 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />
         </svg>
       );
     case "log":

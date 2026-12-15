@@ -119,6 +119,7 @@ function LayoutConteudo() {
   if (usuario.papel === "admin") {
     configDesktop.push({ to: "/titulares", nome: "Titulares", icone: "titulares" });
   }
+  configDesktop.push({ to: "/novidades", nome: "Novidades", icone: "novidades" });
 
   // Celular: barra inferior preserva os 5 atalhos diretos; demais seções vão para "Mais seções".
   const itensBaseMobile: ItemMenu[] = [];
@@ -153,6 +154,7 @@ function LayoutConteudo() {
   if (usuario.papel === "admin") {
     itensBaseMobile.push({ to: "/titulares", nome: "Titulares", icone: "titulares" });
   }
+  itensBaseMobile.push({ to: "/novidades", nome: "Novidades", icone: "novidades" });
 
   const barraMobile = itensBaseMobile.slice(0, 5);
   const extrasMobile = itensBaseMobile.slice(5);
@@ -317,12 +319,12 @@ function LayoutConteudo() {
             </button>
           </span>
         </div>
-        <AssinaturaDegeHub className="assinatura-lado" curta />
+        <AssinaturaDegeHub className="assinatura-lado" curta linkNovidades />
       </nav>
 
       <main className="folha">
         <Outlet />
-        <AssinaturaDegeHub className="assinatura-folha" />
+        <AssinaturaDegeHub className="assinatura-folha" linkNovidades />
       </main>
 
       <BuscaRapida aberto={buscaAberta} aoFechar={() => setBuscaAberta(false)} />

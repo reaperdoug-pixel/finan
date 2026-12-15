@@ -34,6 +34,13 @@ FINAN/
 - Commits no padrão Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `chore:`).
 - Nenhum segredo no repositório; `.env` fora do controle de versão, com `.env.example` sem valores reais.
 
+## Versão e Novidades (decisão 57)
+
+- A versão fica em `shared/src/versao.ts` (`VERSAO_APP`) e no `version` do `package.json` da raiz (e do `package-lock.json`). Formato `MAIOR.MENOR.CORREÇÃO`: função nova sobe o MENOR (`1.2.0` → `1.3.0`); só correção sobe a CORREÇÃO (`1.2.0` → `1.2.1`).
+- Toda entrega que vai ao ar sobe a versão e ganha uma entrada no topo de `web/src/novidades.ts`, com a data do deploy e itens `novo`, `melhoria` ou `correcao`, em linguagem de quem usa o app ("Agora você pode…", "Corrigida a tela…"), sem termos técnicos. Mudança só interna (testes, documentação, infraestrutura invisível) não precisa de item.
+- `shared/src/versao.test.ts` e `web/src/novidades.test.ts` recusam versão fora do formato, `package.json` diferente, versão sem entrada em Novidades, ordem errada e termos técnicos.
+- No deploy, crie a tag `vX.Y.Z` no commit publicado e confira `GET /api/health`, que responde `{ "status": "ok", "versao": "X.Y.Z" }`.
+
 ## Testes
 
 - Vitest para regras de negócio e API; Playwright para fluxos críticos no navegador.

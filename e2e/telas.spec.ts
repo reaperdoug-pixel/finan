@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { VERSAO_APP } from "../shared/src/versao";
 import { E2E_SENHA } from "./credenciais";
 import { entrar } from "./helpers";
 
@@ -12,7 +13,15 @@ import { entrar } from "./helpers";
  */
 
 /** Seções que no celular ficam fora da barra inferior, atrás do botão "Mais seções". */
-const NO_MENU_MAIS = new Set(["Contatos", "Análises", "Log", "Despesas", "Receitas", "Pessoas"]);
+const NO_MENU_MAIS = new Set([
+  "Contatos",
+  "Análises",
+  "Log",
+  "Despesas",
+  "Receitas",
+  "Pessoas",
+  "Novidades",
+]);
 
 function sufixoUnico(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -408,6 +417,19 @@ test.describe("telas", () => {
     await expect(page.getByRole("button", { name: "Filtros (1)" })).toBeVisible();
     await expect(linhaDeLancamento(page, `E2E painel gasto ${s}`)).toBeVisible();
     await expect(linhaDeLancamento(page, `E2E painel previsto ${s}`)).toBeVisible();
+  });
+
+  test("novidades abrem pelo menu e pela versão no rodapé, com a versão atual", async ({ page }) => {
+    const versao = new RegExp(`Versão ${VERSAO_APP.replace(/\./g, "\\.")}`);
+    await irPara(page, "Novidades");
+    await expect(page.getByRole("heading", { level: 2, name: versao })).toBeVisible();
+    await expect(page.getByText("atual", { exact: true })).toBeVisible();
+
+    // O número da versão no rodapé também leva às Novidades.
+    await page.getByRole("link", { name: "Painel", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Painel" })).toBeVisible();
+    await page.getByRole("link", { name: `Versão ${VERSAO_APP}`, exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Novidades" })).toBeVisible();
   });
 
   test("análises carregam os gráficos do mês e respeitam a visão por conta", async ({ page }) => {
