@@ -110,6 +110,46 @@ async function novoContato(titularId: string, ativo: boolean): Promise<string> {
   return r.rows[0].id as string;
 }
 
+/** Cria um orçamento (com categoria de despesa ativa) direto no banco e devolve o id. */
+async function novoOrcamento(titularId: string, ativo: boolean): Promise<string> {
+  const categoriaId = await novaCategoria(titularId, true);
+  const r = await env.owner.query(
+    `INSERT INTO orcamento
+       (titular_id, categoria_id, valor_padrao, ativo, inativado_em)
+     VALUES ($1, $2, 10000, $3, CASE WHEN $3 THEN NULL ELSE now() END) RETURNING id`,
+    [titularId, categoriaId, ativo],
+  );
+  return r.rows[0].id as string;
+}
+
+/** Cria uma recorrência (com categoria e conta ativas) direto no banco e devolve o id. */
+async function novaRecorrencia(titularId: string, ativa: boolean): Promise<string> {
+  const categoriaId = await novaCategoria(titularId, true);
+  const contaId = await novaConta(titularId, true);
+  const r = await env.owner.query(
+    `INSERT INTO recorrencia
+       (titular_id, categoria_id, conta_id, valor, descricao, natureza, frequencia, inicio, ativo, inativado_em)
+     VALUES ($1, $2, $3, 100, 'rec', 'variavel', 'mensal', '2026-11-13', $4,
+             CASE WHEN $4 THEN NULL ELSE now() END) RETURNING id`,
+    [titularId, categoriaId, contaId, ativa],
+  );
+  return r.rows[0].id as string;
+}
+
+/** Cria uma transferência entre duas contas ativas do titular e devolve o id. */
+async function novaTransferencia(titularId: string, ativa: boolean): Promise<string> {
+  const origem = await novaConta(titularId, true);
+  const destino = await novaConta(titularId, true);
+  const r = await env.owner.query(
+    `INSERT INTO transferencia
+       (titular_id, conta_origem_id, conta_destino_id, valor, data, descricao, ativo, inativado_em)
+     VALUES ($1, $2, $3, 100, '2026-11-13', 'transf', $4, CASE WHEN $4 THEN NULL ELSE now() END)
+     RETURNING id`,
+    [titularId, origem, destino, ativa],
+  );
+  return r.rows[0].id as string;
+}
+
 /** Cria uma categoria direto no banco, ativa ou inativa, e devolve o id. */
 async function novaCategoria(titularId: string, ativa: boolean): Promise<string> {
   const r = await env.owner.query(
@@ -551,6 +591,177 @@ const casos: [string, () => Promise<Preparado>][] = [
         intacto: async () =>
           (await contar(env, `SELECT 1 FROM contato WHERE id = $1 AND NOT ativo`, [id])) === 1,
         acao: "contato.reativado",
+        statusOk: 200,
+      };
+    },
+  ],
+  [
+    "inativar orçamento",
+    async () => {
+      const operador = await entrar(env, { papel: "titular" });
+      const id = await novoOrcamento(operador.titularId, true);
+      return {
+        operador,
+        papelDoOperador: "titular",
+        metodo: "POST",
+        url: `/orcamentos/${id}/inativar`,
+        corpo: (s) => comSenha(s),
+        intacto: async () =>
+          (await contar(env, `SELECT 1 FROM orcamento WHERE id = $1 AND ativo`, [id])) === 1,
+        acao: "orcamento.inativado",
+        statusOk: 200,
+        intrusoSemPermissao: true,
+      };
+    },
+  ],
+  [
+    "reativar orçamento",
+    async () => {
+      const operador = await entrar(env, { papel: "titular" });
+      const id = await novoOrcamento(operador.titularId, false);
+      return {
+        operador,
+        papelDoOperador: "titular",
+        metodo: "POST",
+        url: `/orcamentos/${id}/reativar`,
+        corpo: (s) => comSenha(s),
+        intacto: async () =>
+          (await contar(env, `SELECT 1 FROM orcamento WHERE id = $1 AND NOT ativo`, [id])) === 1,
+        acao: "orcamento.reativado",
+        statusOk: 200,
+        intrusoSemPermissao: true,
+      };
+    },
+  ],
+  [
+    "admin reativar orçamento de outro titular",
+    async () => {
+      const alvo = await entrar(env, { papel: "titular" });
+      const id = await novoOrcamento(alvo.titularId, false);
+      const operador = await entrar(env, { papel: "admin" });
+      return {
+        operador,
+        papelDoOperador: "admin",
+        metodo: "POST",
+        url: `/admin/orcamentos/${id}/reativar`,
+        corpo: (s) => comSenha(s),
+        intacto: async () =>
+          (await contar(env, `SELECT 1 FROM orcamento WHERE id = $1 AND NOT ativo`, [id])) === 1,
+        acao: "orcamento.reativado",
+        statusOk: 200,
+      };
+    },
+  ],
+  [
+    "inativar recorrência",
+    async () => {
+      const operador = await entrar(env, { papel: "titular" });
+      const id = await novaRecorrencia(operador.titularId, true);
+      return {
+        operador,
+        papelDoOperador: "titular",
+        metodo: "POST",
+        url: `/recorrencias/${id}/inativar`,
+        corpo: (s) => comSenha(s),
+        intacto: async () =>
+          (await contar(env, `SELECT 1 FROM recorrencia WHERE id = $1 AND ativo`, [id])) === 1,
+        acao: "recorrencia.inativada",
+        statusOk: 200,
+        intrusoSemPermissao: true,
+      };
+    },
+  ],
+  [
+    "reativar recorrência",
+    async () => {
+      const operador = await entrar(env, { papel: "titular" });
+      const id = await novaRecorrencia(operador.titularId, false);
+      return {
+        operador,
+        papelDoOperador: "titular",
+        metodo: "POST",
+        url: `/recorrencias/${id}/reativar`,
+        corpo: (s) => comSenha(s),
+        intacto: async () =>
+          (await contar(env, `SELECT 1 FROM recorrencia WHERE id = $1 AND NOT ativo`, [id])) === 1,
+        acao: "recorrencia.reativada",
+        statusOk: 200,
+        intrusoSemPermissao: true,
+      };
+    },
+  ],
+  [
+    "admin reativar recorrência de outro titular",
+    async () => {
+      const alvo = await entrar(env, { papel: "titular" });
+      const id = await novaRecorrencia(alvo.titularId, false);
+      const operador = await entrar(env, { papel: "admin" });
+      return {
+        operador,
+        papelDoOperador: "admin",
+        metodo: "POST",
+        url: `/admin/recorrencias/${id}/reativar`,
+        corpo: (s) => comSenha(s),
+        intacto: async () =>
+          (await contar(env, `SELECT 1 FROM recorrencia WHERE id = $1 AND NOT ativo`, [id])) === 1,
+        acao: "recorrencia.reativada",
+        statusOk: 200,
+      };
+    },
+  ],
+  [
+    "inativar transferência",
+    async () => {
+      const operador = await entrar(env, { papel: "titular" });
+      const id = await novaTransferencia(operador.titularId, true);
+      return {
+        operador,
+        papelDoOperador: "titular",
+        metodo: "POST",
+        url: `/transferencias/${id}/inativar`,
+        corpo: (s) => comSenha(s),
+        intacto: async () =>
+          (await contar(env, `SELECT 1 FROM transferencia WHERE id = $1 AND ativo`, [id])) === 1,
+        acao: "transferencia.inativada",
+        statusOk: 200,
+        intrusoSemPermissao: true,
+      };
+    },
+  ],
+  [
+    "reativar transferência",
+    async () => {
+      const operador = await entrar(env, { papel: "titular" });
+      const id = await novaTransferencia(operador.titularId, false);
+      return {
+        operador,
+        papelDoOperador: "titular",
+        metodo: "POST",
+        url: `/transferencias/${id}/reativar`,
+        corpo: (s) => comSenha(s),
+        intacto: async () =>
+          (await contar(env, `SELECT 1 FROM transferencia WHERE id = $1 AND NOT ativo`, [id])) === 1,
+        acao: "transferencia.reativada",
+        statusOk: 200,
+        intrusoSemPermissao: true,
+      };
+    },
+  ],
+  [
+    "admin reativar transferência de outro titular",
+    async () => {
+      const alvo = await entrar(env, { papel: "titular" });
+      const id = await novaTransferencia(alvo.titularId, false);
+      const operador = await entrar(env, { papel: "admin" });
+      return {
+        operador,
+        papelDoOperador: "admin",
+        metodo: "POST",
+        url: `/admin/transferencias/${id}/reativar`,
+        corpo: (s) => comSenha(s),
+        intacto: async () =>
+          (await contar(env, `SELECT 1 FROM transferencia WHERE id = $1 AND NOT ativo`, [id])) === 1,
+        acao: "transferencia.reativada",
         statusOk: 200,
       };
     },

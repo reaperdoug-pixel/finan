@@ -25,9 +25,11 @@ Cada tarefa só está pronta quando cumprir seu critério e passar lint, tipos e
 
 ## Fora desta fase
 
-Resumo, gráficos, orçamento (Fase 2); recorrência, previsão, parcelas, cartão e transferências (Fase 3); anexos e modo escuro (Fase 4).
+Resumo, gráficos (Fase 2, exceto o orçamento antecipado abaixo); recorrência, previsão, parcelas, cartão e transferências (Fase 3); anexos e modo escuro (Fase 4).
 
 Antecipados por decisão do produto em 13/11/2026 (decisões 27 e 28): o painel com dados da Fase 1 e o modo escuro automático. O histórico, os arquivos e as pendências estão em `docs/CONTINUIDADE-LAYOUT.md`.
+
+Antecipado por decisão do produto em 15/12/2026 (decisões 54, 55 e 56): **orçamento mensal por categoria** (`/orcamentos`, API `api/src/orcamentos`), **recorrência e parcelamento** (API `api/src/recorrencias` + `POST /lancamentos/parcelado`) e **transferências/fatura do cartão** (`api/src/transferencias`), todos com testes próprios, bateria de reautenticação, catálogo de isolamento e log. `docs/PROXIMA-VERSAO.md` registra que as três sugestões foram implementadas.
 
 ## Pendências encontradas no caminho (ainda sem tarefa)
 

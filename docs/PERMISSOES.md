@@ -76,6 +76,19 @@ Ações por módulo: `ver`, `cadastrar`, `alterar`, `excluir`.
 | Ver log | API na tarefa 7 (`GET /log`); tela na tarefa 13 |
 | Redefinir senha de usuário | tarefa 8 (`redefinicao/redefinicao.test.ts`) |
 
+## Orçamentos (módulo `orcamentos`, decisão 54)
+
+- Rotas: `GET /orcamentos?mes=AAAA-MM`, `POST /orcamentos`, `PATCH /orcamentos/:id`, `POST /orcamentos/:id/inativar` e `/reativar` (senha), além de `POST /admin/orcamentos/:id/reativar` (admin).
+- `ver` lista; `cadastrar` cria; `alterar` edita valor padrão e ajuste do mês; `excluir` inativa/reativa (com senha). Tudo filtra por `titular_id`; orçamento de outro titular responde 404.
+- A tela `Pessoas` já mostra a permissão de **Orçamentos** na grade dos vinculados (`web/src/acessos.ts`).
+- Testes em `api/src/orcamentos/orcamentos.test.ts`; inativar/reativar entram na bateria de `auth/reautenticacao.test.ts`; rotas no catálogo de `isolamento/isolamento.test.ts`; ações `orcamento.*` no catálogo de log.
+
+## Recorrências, parcelamento e transferências (decisões 55 e 56)
+
+- Recorrências e parcelamento usam o módulo `lancamentos`: `ver` lista recorrências; `cadastrar` cria recorrência/parcelamento (e exige `ver` em categorias e contas); `alterar` edita modelo/lançamento; `excluir` inativa/reativa com senha. Contato no lançamento/modelo exige `ver` em contatos.
+- Transferências usam `lancamentos` para listar/inativar/reativar (com senha em inativar/reativar); criar/alterar exige também `ver` em contas.
+- Rotas admin de reativação: `/admin/recorrencias/:id/reativar` e `/admin/transferencias/:id/reativar`, só admin e com senha. Testes próprios em `recorrencias.test.ts`, `parcelamento.test.ts` e `transferencias.test.ts`; bateria de reautenticação, isolamento e log atualizados.
+
 ## Testes obrigatórios
 
 Para cada módulo e ação, um teste com vinculado sem permissão (recusa) e com permissão (aceita), e um teste de acesso entre titulares diferentes (recusa).

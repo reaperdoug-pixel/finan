@@ -230,9 +230,134 @@ export const contato = pgTable(
   ],
 );
 
+/**
+ * Orçamento mensal por categoria de despesa (folha ou mãe, somando as filhas).
+ * `valor_padrao` é o limite de todo mês (centavos); `ajustes` guarda exceções por mês
+ * ("AAAA-MM" -> centavos). Um orçamento ativo por categoria; nada se apaga, só inativa.
+ */
+export const orcamento = pgTable(
+  "orcamento",
+  {
+    ...comuns,
+    titularId: uuid("titular_id")
+      .notNull()
+      .references(() => titular.id),
+    categoriaId: uuid("categoria_id").notNull(),
+    valorPadrao: integer("valor_padrao").notNull(),
+    ajustes: jsonb("ajustes").$type<Record<string, number>>().notNull().default({}),
+  },
+  (t) => [
+    checkAtivo("orcamento"),
+    check("orcamento_valor_padrao_positivo", sql.raw(`valor_padrao > 0`)),
+    check("orcamento_ajustes_objeto", sql.raw(`jsonb_typeof(ajustes) = 'object'`)),
+    foreignKey({
+      name: "orcamento_categoria_mesmo_titular_fk",
+      columns: [t.titularId, t.categoriaId],
+      foreignColumns: [categoria.titularId, categoria.id],
+    }),
+    uniqueIndex("orcamento_categoria_ativo_unico")
+      .on(t.titularId, t.categoriaId)
+      .where(sql`${t.ativo}`),
+    index("orcamento_titular_idx").on(t.titularId),
+  ],
+);
+
+export const frequenciaRecorrencia = pgEnum("frequencia_recorrencia", ["mensal", "anual"]);
+
+/**
+ * Modelo de recorrência (mensal ou anual): gera lançamentos previstos no titular.
+ * `fim` nulo = gera as próximas 12 ocorrências a partir do início. Nada se apaga.
+ */
+export const recorrencia = pgTable(
+  "recorrencia",
+  {
+    ...comuns,
+    titularId: uuid("titular_id")
+      .notNull()
+      .references(() => titular.id),
+    categoriaId: uuid("categoria_id").notNull(),
+    contaId: uuid("conta_id").notNull(),
+    contatoId: uuid("contato_id"),
+    valor: integer("valor").notNull(),
+    descricao: text("descricao").notNull(),
+    observacao: text("observacao"),
+    natureza: naturezaEnum("natureza").notNull(),
+    frequencia: frequenciaRecorrencia("frequencia").notNull(),
+    inicio: date("inicio", { mode: "string" }).notNull(),
+    fim: date("fim", { mode: "string" }),
+  },
+  (t) => [
+    checkAtivo("recorrencia"),
+    check("recorrencia_valor_positivo", sql.raw(`valor > 0`)),
+    check("recorrencia_periodo_valido", sql.raw(`fim IS NULL OR fim >= inicio`)),
+    foreignKey({
+      name: "recorrencia_categoria_mesmo_titular_fk",
+      columns: [t.titularId, t.categoriaId],
+      foreignColumns: [categoria.titularId, categoria.id],
+    }),
+    foreignKey({
+      name: "recorrencia_conta_mesmo_titular_fk",
+      columns: [t.titularId, t.contaId],
+      foreignColumns: [conta.titularId, conta.id],
+    }),
+    foreignKey({
+      name: "recorrencia_contato_mesmo_titular_fk",
+      columns: [t.titularId, t.contatoId],
+      foreignColumns: [contato.titularId, contato.id],
+    }),
+    uniqueIndex("recorrencia_titular_id_unico").on(t.titularId, t.id),
+    index("recorrencia_titular_idx").on(t.titularId),
+  ],
+);
+
+/**
+ * Transferência entre duas contas do mesmo titular (um único registro lógico).
+ * O saldo das contas considera a saída na origem e a entrada no destino; relatórios de
+ * receitas/despesas (Painel, Análises, Contatos, Orçamento) não leem esta tabela.
+ */
+export const transferencia = pgTable(
+  "transferencia",
+  {
+    ...comuns,
+    titularId: uuid("titular_id")
+      .notNull()
+      .references(() => titular.id),
+    contaOrigemId: uuid("conta_origem_id").notNull(),
+    contaDestinoId: uuid("conta_destino_id").notNull(),
+    valor: integer("valor").notNull(),
+    data: date("data", { mode: "string" }).notNull(),
+    descricao: text("descricao").notNull(),
+    observacao: text("observacao"),
+  },
+  (t) => [
+    checkAtivo("transferencia"),
+    check("transferencia_valor_positivo", sql.raw(`valor > 0`)),
+    check("transferencia_contas_diferentes", sql.raw(`conta_origem_id <> conta_destino_id`)),
+    foreignKey({
+      name: "transferencia_origem_mesmo_titular_fk",
+      columns: [t.titularId, t.contaOrigemId],
+      foreignColumns: [conta.titularId, conta.id],
+    }),
+    foreignKey({
+      name: "transferencia_destino_mesmo_titular_fk",
+      columns: [t.titularId, t.contaDestinoId],
+      foreignColumns: [conta.titularId, conta.id],
+    }),
+    uniqueIndex("transferencia_titular_id_unico").on(t.titularId, t.id),
+    index("transferencia_titular_data_idx").on(t.titularId, t.data),
+    index("transferencia_origem_idx").on(t.contaOrigemId, t.ativo),
+    index("transferencia_destino_idx").on(t.contaDestinoId, t.ativo),
+  ],
+);
+
 export const tipoLancamento = pgEnum("tipo_lancamento", ["receita", "despesa"]);
 export const statusLancamento = pgEnum("status_lancamento", ["previsto", "realizado"]);
-export const origemLancamento = pgEnum("origem_lancamento", ["manual"]);
+export const origemLancamento = pgEnum("origem_lancamento", [
+  "manual",
+  "recorrencia",
+  "media",
+  "parcela",
+]);
 
 /**
  * Lançamentos manuais de receita e despesa. Só em categoria folha (sem filhas ativas).
@@ -259,6 +384,10 @@ export const lancamento = pgTable(
     observacao: text("observacao"),
     origem: origemLancamento("origem").notNull().default("manual"),
     valorPrevistoOriginal: integer("valor_previsto_original"),
+    recorrenciaId: uuid("recorrencia_id"),
+    grupoParcelaId: uuid("grupo_parcela_id"),
+    numeroParcela: integer("numero_parcela"),
+    totalParcelas: integer("total_parcelas"),
   },
   (t) => [
     checkAtivo("lancamento"),
@@ -267,6 +396,23 @@ export const lancamento = pgTable(
       "lancamento_previsto_original_positivo",
       sql.raw(`valor_previsto_original IS NULL OR valor_previsto_original > 0`),
     ),
+    check(
+      "lancamento_parcela_coerente",
+      sql.raw(
+        `(grupo_parcela_id IS NULL AND numero_parcela IS NULL AND total_parcelas IS NULL) OR ` +
+          `(grupo_parcela_id IS NOT NULL AND numero_parcela IS NOT NULL AND total_parcelas IS NOT NULL AND total_parcelas >= 2 AND numero_parcela BETWEEN 1 AND total_parcelas)`,
+      ),
+    ),
+    foreignKey({
+      name: "lancamento_recorrencia_mesmo_titular_fk",
+      columns: [t.titularId, t.recorrenciaId],
+      foreignColumns: [recorrencia.titularId, recorrencia.id],
+    }),
+    uniqueIndex("lancamento_grupo_parcela_numero_unico")
+      .on(t.grupoParcelaId, t.numeroParcela)
+      .where(sql`${t.grupoParcelaId} IS NOT NULL`),
+    index("lancamento_recorrencia_idx").on(t.recorrenciaId, t.ativo),
+    index("lancamento_grupo_parcela_idx").on(t.grupoParcelaId),
     foreignKey({
       name: "lancamento_categoria_mesmo_titular_fk",
       columns: [t.titularId, t.categoriaId],

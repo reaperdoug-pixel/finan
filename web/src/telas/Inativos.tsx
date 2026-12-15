@@ -2,12 +2,21 @@ import { formatBRL } from "@finan/shared";
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiErro } from "../api";
 import { DialogoSenha } from "../componentes/DialogoSenha";
+import { EsqueletoLista, EstadoVazio } from "../componentes/Estados";
 import { formatarData, rotuloTipo } from "../formato";
 import { useMe } from "../sessao";
 import type { ListaInativos } from "../tipos";
 
 type Alvo = {
-  tipo: "lancamento" | "categoria" | "conta" | "contato" | "usuario";
+  tipo:
+    | "lancamento"
+    | "categoria"
+    | "conta"
+    | "contato"
+    | "orcamento"
+    | "recorrencia"
+    | "transferencia"
+    | "usuario";
   id: string;
   nome: string;
 };
@@ -35,6 +44,12 @@ export function Inativos() {
         return `/contas/${a.id}/reativar`;
       case "contato":
         return `/contatos/${a.id}/reativar`;
+      case "orcamento":
+        return `/orcamentos/${a.id}/reativar`;
+      case "recorrencia":
+        return `/recorrencias/${a.id}/reativar`;
+      case "transferencia":
+        return `/transferencias/${a.id}/reativar`;
       case "usuario":
         return `/usuarios/${a.id}/reativar`;
       default: {
@@ -50,6 +65,9 @@ export function Inativos() {
       dados.categorias.length +
       dados.contas.length +
       dados.contatos.length +
+      dados.orcamentos.length +
+      dados.recorrencias.length +
+      dados.transferencias.length +
       dados.usuarios.length ===
       0;
 
@@ -61,9 +79,11 @@ export function Inativos() {
           <p className="meta">O que foi inativado continua no histórico. Reativar pede a sua senha</p>
         </div>
       </div>
-      {erro ? <p className="erro">{erro}</p> : null}
-      {!dados && !erro ? <p className="vazio">Carregando…</p> : null}
-      {vazio ? <p className="vazio">Nada inativo no momento</p> : null}
+      {erro ? <p className="erro" role="alert">{erro}</p> : null}
+      {!dados && !erro ? <EsqueletoLista linhas={4} rotulo="Carregando inativos" /> : null}
+      {vazio ? (
+        <EstadoVazio titulo="Nada inativo no momento" descricao="O que for inativado aparece aqui para reativar." />
+      ) : null}
       {dados?.lancamentos.length ? (
         <>
           <h2>Lançamentos</h2>
@@ -162,6 +182,91 @@ export function Inativos() {
                       type="button"
                       className="btn"
                       onClick={() => setAlvo({ tipo: "contato", id: c.id, nome: c.nome })}
+                    >
+                      Reativar
+                    </button>
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {dados?.orcamentos.length ? (
+        <>
+          <h2>Orçamentos</h2>
+          <ul className="lista">
+            {dados.orcamentos.map((o) => (
+              <li key={o.id}>
+                <strong>{o.categoriaNome}</strong>
+                <span className="meta">Limite padrão {formatBRL(o.valorPadrao)}</span>
+                {permissoes.orcamentos.excluir ? (
+                  <div className="acoes">
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => setAlvo({ tipo: "orcamento", id: o.id, nome: o.categoriaNome })}
+                    >
+                      Reativar
+                    </button>
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {dados?.recorrencias.length ? (
+        <>
+          <h2>Recorrências</h2>
+          <ul className="lista">
+            {dados.recorrencias.map((r) => (
+              <li key={r.id}>
+                <strong>{r.descricao}</strong>
+                <span className="meta">
+                  {formatBRL(r.valor)} · {r.frequencia === "mensal" ? "Mensal" : "Anual"} · início{" "}
+                  {formatarData(r.inicio)}
+                  {r.fim ? ` · até ${formatarData(r.fim)}` : ""}
+                </span>
+                {permissoes.lancamentos.excluir ? (
+                  <div className="acoes">
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() =>
+                        setAlvo({ tipo: "recorrencia", id: r.id, nome: r.descricao })
+                      }
+                    >
+                      Reativar
+                    </button>
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {dados?.transferencias.length ? (
+        <>
+          <h2>Transferências</h2>
+          <ul className="lista">
+            {dados.transferencias.map((t) => (
+              <li key={t.id}>
+                <strong>{t.descricao}</strong>
+                <span className="meta">
+                  {formatBRL(t.valor)} · {t.contaOrigemNome} → {t.contaDestinoNome} ·{" "}
+                  {formatarData(t.data)}
+                </span>
+                {t.impedimento ? <p className="aviso">{t.impedimento.mensagem}</p> : null}
+                {permissoes.lancamentos.excluir ? (
+                  <div className="acoes">
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={Boolean(t.impedimento)}
+                      onClick={() =>
+                        setAlvo({ tipo: "transferencia", id: t.id, nome: t.descricao })
+                      }
                     >
                       Reativar
                     </button>

@@ -134,7 +134,7 @@ export function Login() {
           {avisoExpirou && !erro ? (
             <p className="meta">Sua sessão expirou. Entre de novo para continuar.</p>
           ) : null}
-          {erro ? <p className="erro">{erro}</p> : null}
+          {erro ? <p className="erro" role="alert">{erro}</p> : null}
           <button type="submit" className="btn login-entrar" disabled={enviando || carregando}>
             Entrar
             <span className="login-entrar-seta" aria-hidden="true">

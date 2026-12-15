@@ -69,7 +69,7 @@ export function Modal({
               <span>{dica}</span>
             </p>
           ) : null}
-          {erro ? <p className="erro">{erro}</p> : null}
+          {erro ? <p className="erro" role="alert">{erro}</p> : null}
         </div>
         <footer className="modal-pe">
           <button type="button" className="modal-cancelar" onClick={aoFechar}>

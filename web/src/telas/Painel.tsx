@@ -5,6 +5,7 @@ import { api, ApiErro } from "../api";
 import { ControlesVisao, useDadosPainel } from "../componentes/ControlesPainel";
 import { folhasDaArvore, FormLancamento } from "../componentes/FormLancamento";
 import { Icone, iconeConta } from "../componentes/Icones";
+import { MarcaFinan } from "../componentes/MarcaFinan";
 import { formatarData } from "../formato";
 import { gerarAlertas, mesPorExtenso } from "../painel-alertas";
 import { mascararValor, usePrivacidade } from "../privacidade";
@@ -105,7 +106,7 @@ export function PainelGeral() {
         contas={dados?.contas?.itens}
       />
 
-      {erro ? <p className="erro">{erro}</p> : null}
+      {erro ? <p className="erro" role="alert">{erro}</p> : null}
       {!dados && !erro ? <SkeletonPainel /> : null}
       {dados ? <Conteudo p={dados} /> : null}
 
@@ -161,7 +162,7 @@ function Conteudo({ p }: { p: DadosPainel }) {
     return (
       <div className="vazio vazio-ilustrado">
         <IlustracaoComeco />
-        <p className="vazio-titulo">Ainda não há lançamentos para mostrar.</p>
+        <p className="vazio-titulo">Ainda não há lançamentos para mostrar</p>
         <Link to="/lancamentos">Registre o primeiro</Link>
       </div>
     );
@@ -215,7 +216,12 @@ function HeroSaldo({ p }: { p: DadosPainel }) {
           <Icone nome={contaSel ? iconeConta(contaSel.tipo) : "contas"} />
           <span>{tituloHero}</span>
         </h2>
-        <span className="pn-hero-hoje">Hoje, {formatarData(p.hoje)}</span>
+        <span className="pn-hero-topo-dir">
+          <span className="pn-hero-hoje">Hoje, {formatarData(p.hoje)}</span>
+          <span className="pn-hero-selo" aria-hidden="true">
+            <MarcaFinan tamanho={22} />
+          </span>
+        </span>
       </div>
 
       <p className={`pn-grande ${valorPrincipal < 0 ? "negativo-txt" : ""}`}>

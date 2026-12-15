@@ -98,6 +98,9 @@ function LayoutConteudo() {
   if (permissoes.contatos.ver) {
     principalDesktop.push({ to: "/contatos", nome: "Contatos", icone: "contatos" });
   }
+  if (permissoes.orcamentos.ver) {
+    principalDesktop.push({ to: "/orcamentos", nome: "Orçamento", icone: "orcamento" });
+  }
   if (permissoes.lancamentos.ver) {
     principalDesktop.push({ to: "/analises", nome: "Análises", icone: "analises" });
   }
@@ -139,6 +142,9 @@ function LayoutConteudo() {
   }
   if (permissoes.contatos.ver) {
     itensBaseMobile.push({ to: "/contatos", nome: "Contatos", icone: "contatos" });
+  }
+  if (permissoes.orcamentos.ver) {
+    itensBaseMobile.push({ to: "/orcamentos", nome: "Orçamento", icone: "orcamento" });
   }
   if (usuario.papel !== "vinculado") {
     itensBaseMobile.push({ to: "/pessoas", nome: "Pessoas", icone: "pessoas" });

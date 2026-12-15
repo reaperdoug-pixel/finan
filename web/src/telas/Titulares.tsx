@@ -11,6 +11,7 @@ import {
 } from "../titulares";
 import { api, ApiErro } from "../api";
 import { DialogoSenha } from "../componentes/DialogoSenha";
+import { EsqueletoLista, EstadoVazio } from "../componentes/Estados";
 import { LinkConvite } from "../componentes/LinkConvite";
 import { Modal } from "../componentes/Modal";
 import { rotaInicial } from "../rotas";
@@ -57,7 +58,7 @@ export function Titulares() {
           Novo convite
         </button>
       </div>
-      {erro ? <p className="erro">{erro}</p> : null}
+      {erro ? <p className="erro" role="alert">{erro}</p> : null}
       {link ? <LinkConvite link={link} /> : null}
       {convidando ? (
         <ConviteTitular
@@ -315,10 +316,10 @@ function AcessosDoTitular({
       .catch((e) => setErro(e instanceof ApiErro ? e.message : "Falha ao carregar"));
   }, [titularId]);
 
-  if (erro) return <p className="erro">{erro}</p>;
-  if (!dados) return <p className="meta">Carregando…</p>;
+  if (erro) return <p className="erro" role="alert">{erro}</p>;
+  if (!dados) return <EsqueletoLista linhas={2} rotulo="Carregando acessos" />;
   if (!dados.usuarios.length && !dados.convitesPendentes.length) {
-    return <p className="vazio">Nenhum acesso liberado</p>;
+    return <EstadoVazio titulo="Nenhum acesso liberado" />;
   }
   return (
     <ul className="lista">

@@ -1,7 +1,7 @@
 import { and, asc, count, eq } from "drizzle-orm";
 import { camposInativacao, camposReativacao } from "../ciclo-de-vida.js";
 import type { Db } from "../db/client.js";
-import { categoria, lancamento } from "../db/schema.js";
+import { categoria, lancamento, orcamento } from "../db/schema.js";
 import { registrarLog } from "../log.js";
 import type { LinhaCategoria } from "./arvore.js";
 
@@ -90,6 +90,20 @@ async function contarLancamentosAtivos(tx: Tx, titularId: string, id: string): P
         eq(lancamento.titularId, titularId),
         eq(lancamento.categoriaId, id),
         eq(lancamento.ativo, true),
+      ),
+    );
+  return r?.n ?? 0;
+}
+
+async function contarOrcamentosAtivos(tx: Tx, titularId: string, id: string): Promise<number> {
+  const [r] = await tx
+    .select({ n: count() })
+    .from(orcamento)
+    .where(
+      and(
+        eq(orcamento.titularId, titularId),
+        eq(orcamento.categoriaId, id),
+        eq(orcamento.ativo, true),
       ),
     );
   return r?.n ?? 0;
@@ -286,15 +300,17 @@ export async function inativarCategoria(db: Db, ctx: Contexto, id: string): Prom
 
     const lancamentosAtivos = await contarLancamentosAtivos(tx, ctx.titularId, c.id);
     const subcategoriasAtivas = await contarFilhasAtivas(tx, ctx.titularId, c.id);
-    if (lancamentosAtivos > 0 || subcategoriasAtivas > 0) {
+    const orcamentosAtivos = await contarOrcamentosAtivos(tx, ctx.titularId, c.id);
+    if (lancamentosAtivos > 0 || subcategoriasAtivas > 0 || orcamentosAtivos > 0) {
       const faltam: string[] = [];
       if (lancamentosAtivos > 0) faltam.push(`${lancamentosAtivos} lançamento(s) ativo(s)`);
       if (subcategoriasAtivas > 0) faltam.push(`${subcategoriasAtivas} subcategoria(s) ativa(s)`);
+      if (orcamentosAtivos > 0) faltam.push(`${orcamentosAtivos} orçamento(s) ativo(s)`);
       throw new ErroCategoria(
         "impedimentos",
         `Não é possível inativar: ainda há ${faltam.join(" e ")}. ` +
-          "Inative primeiro os lançamentos, depois as subcategorias",
-        { lancamentosAtivos, subcategoriasAtivas },
+          "Inative primeiro os lançamentos, depois as subcategorias e os orçamentos",
+        { lancamentosAtivos, subcategoriasAtivas, orcamentosAtivos },
       );
     }
 

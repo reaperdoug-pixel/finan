@@ -63,7 +63,7 @@ export function Convite() {
                   required
                 />
               </label>
-              {erro ? <p className="erro">{erro}</p> : null}
+              {erro ? <p className="erro" role="alert">{erro}</p> : null}
               <button type="submit" className="btn" disabled={!info}>
                 Criar conta
               </button>
@@ -138,7 +138,7 @@ export function Redefinicao() {
                   required
                 />
               </label>
-              {erro ? <p className="erro">{erro}</p> : null}
+              {erro ? <p className="erro" role="alert">{erro}</p> : null}
               <button type="submit" className="btn" disabled={!info}>
                 Salvar senha
               </button>

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiErro } from "../api";
 import { DialogoSenha } from "../componentes/DialogoSenha";
+import { EsqueletoLista, EstadoVazio } from "../componentes/Estados";
 import { Icone } from "../componentes/Icones";
 import { Modal } from "../componentes/Modal";
 import { contatoCasaBusca } from "../busca-contatos";
@@ -72,7 +73,7 @@ export function Contatos() {
         ) : null}
       </div>
 
-      {erro ? <p className="erro">{erro}</p> : null}
+      {erro ? <p className="erro" role="alert">{erro}</p> : null}
 
       {lista.length > 0 ? (
         <>
@@ -147,14 +148,14 @@ export function Contatos() {
       ) : null}
 
       {carregando ? (
-        <p className="vazio">Carregando…</p>
+        <EsqueletoLista linhas={5} rotulo="Carregando contatos" />
       ) : lista.length === 0 ? (
-        <p className="vazio">
-          Nenhum contato cadastrado ainda. Cadastre fornecedores (ex.: energia, internet) e clientes
-          para acompanhar pagamentos, recebimentos e pendências.
-        </p>
+        <EstadoVazio
+          titulo="Nenhum contato ainda"
+          descricao="Cadastre fornecedores e clientes para acompanhar pagamentos, recebimentos e pendências."
+        />
       ) : filtrados.length === 0 ? (
-        <p className="vazio">Nenhum contato encontrado com este filtro</p>
+        <EstadoVazio titulo="Nenhum contato com este filtro" descricao="Ajuste a busca ou escolha outra aba." />
       ) : (
         <ul className="lista lista-contatos">
           {filtrados.map((c) => (

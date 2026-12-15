@@ -6,7 +6,10 @@ import { exigirAdmin, exigirLogin, type AuthConfig } from "../auth/routes.js";
 import { ErroCategoria, reativarCategoria } from "../categorias/servico.js";
 import { ErroConta, reativarConta } from "../contas/servico.js";
 import { ErroContato, reativarContato } from "../contatos/servico.js";
+import { ErroOrcamento, reativarOrcamento } from "../orcamentos/servico.js";
 import { ErroLancamento, reativarLancamento } from "../lancamentos/servico.js";
+import { ErroRecorrencia, reativarRecorrencia } from "../recorrencias/servico.js";
+import { ErroTransferencia, reativarTransferencia } from "../transferencias/servico.js";
 import {
   listarInativos,
   titularDoRegistro,
@@ -39,6 +42,9 @@ export function rotasInativos(app: FastifyInstance, cfg: AuthConfig): void {
       categorias: temPermissao(s, "categorias", "ver"),
       contas: temPermissao(s, "contas", "ver"),
       contatos: temPermissao(s, "contatos", "ver"),
+      orcamentos: temPermissao(s, "orcamentos", "ver"),
+      recorrencias: temPermissao(s, "lancamentos", "ver"),
+      transferencias: temPermissao(s, "lancamentos", "ver") && temPermissao(s, "contas", "ver"),
       usuarios: gestor(s.usuario.papel),
     });
   });
@@ -55,6 +61,9 @@ export function rotasInativos(app: FastifyInstance, cfg: AuthConfig): void {
       categorias: true,
       contas: true,
       contatos: true,
+      orcamentos: true,
+      recorrencias: true,
+      transferencias: true,
       usuarios: true,
     });
   });
@@ -63,12 +72,22 @@ export function rotasInativos(app: FastifyInstance, cfg: AuthConfig): void {
   registrarReativarAdmin(app, cfg, "categorias", "categoria", "Categoria não encontrada");
   registrarReativarAdmin(app, cfg, "contas", "conta", "Conta não encontrada");
   registrarReativarAdmin(app, cfg, "contatos", "contato", "Contato não encontrado");
+  registrarReativarAdmin(app, cfg, "orcamentos", "orcamento", "Orçamento não encontrado");
+  registrarReativarAdmin(app, cfg, "recorrencias", "recorrencia", "Recorrência não encontrada");
+  registrarReativarAdmin(app, cfg, "transferencias", "transferencia", "Transferência não encontrada");
 }
 
 function registrarReativarAdmin(
   app: FastifyInstance,
   cfg: AuthConfig,
-  caminho: "lancamentos" | "categorias" | "contas" | "contatos",
+  caminho:
+    | "lancamentos"
+    | "categorias"
+    | "contas"
+    | "contatos"
+    | "orcamentos"
+    | "recorrencias"
+    | "transferencias",
   entidade: EntidadeAdmin,
   naoEncontrado: string,
 ): void {
@@ -97,6 +116,15 @@ function registrarReativarAdmin(
           break;
         case "contato":
           await reativarContato(db, ctx, p.data.id);
+          break;
+        case "orcamento":
+          await reativarOrcamento(db, ctx, p.data.id);
+          break;
+        case "recorrencia":
+          await reativarRecorrencia(db, ctx, p.data.id);
+          break;
+        case "transferencia":
+          await reativarTransferencia(db, ctx, p.data.id);
           break;
         default: {
           const _exaustivo: never = entidade;
@@ -138,6 +166,37 @@ function responderErroReativacao(reply: FastifyReply, e: unknown, naoEncontrado:
     const status = e.codigo === "nao_encontrado" ? 404 : 409;
     return reply.code(status).send({
       erro: e.codigo === "nao_encontrado" ? naoEncontrado : e.message,
+      codigo: e.codigo,
+      ...e.detalhes,
+    });
+  }
+  if (e instanceof ErroOrcamento) {
+    const status = e.codigo === "nao_encontrado" ? 404 : 409;
+    return reply.code(status).send({
+      erro: e.codigo === "nao_encontrado" ? naoEncontrado : e.message,
+      codigo: e.codigo,
+      ...e.detalhes,
+    });
+  }
+  if (e instanceof ErroRecorrencia) {
+    const status =
+      e.codigo === "nao_encontrada"
+        ? 404
+        : e.codigo === "categoria_nao_encontrada" ||
+            e.codigo === "conta_nao_encontrada" ||
+            e.codigo === "contato_nao_encontrado"
+          ? 404
+          : 409;
+    return reply.code(status).send({
+      erro: e.codigo === "nao_encontrada" ? naoEncontrado : e.message,
+      codigo: e.codigo,
+      ...e.detalhes,
+    });
+  }
+  if (e instanceof ErroTransferencia) {
+    const status = e.codigo === "nao_encontrada" ? 404 : 409;
+    return reply.code(status).send({
+      erro: e.codigo === "nao_encontrada" ? naoEncontrado : e.message,
       codigo: e.codigo,
       ...e.detalhes,
     });

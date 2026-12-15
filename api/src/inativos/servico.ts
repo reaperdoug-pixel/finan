@@ -1,7 +1,17 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client.js";
-import { categoria, conta, contato, lancamento, titular, usuario } from "../db/schema.js";
+import {
+  categoria,
+  conta,
+  contato,
+  lancamento,
+  orcamento,
+  recorrencia,
+  titular,
+  transferencia,
+  usuario,
+} from "../db/schema.js";
 
 export type CodigoImpedimento =
   | "categoria_inativa"
@@ -55,11 +65,38 @@ export interface UsuarioInativo extends InativoBase {
   email: string;
 }
 
+export interface OrcamentoInativo extends InativoBase {
+  categoriaId: string;
+  categoriaNome: string;
+  valorPadrao: number;
+}
+
+export interface RecorrenciaInativa extends InativoBase {
+  descricao: string;
+  valor: number;
+  frequencia: "mensal" | "anual";
+  inicio: string;
+  fim: string | null;
+}
+
+export interface TransferenciaInativa extends InativoBase {
+  descricao: string;
+  valor: number;
+  data: string;
+  contaOrigemId: string;
+  contaDestinoId: string;
+  contaOrigemNome: string;
+  contaDestinoNome: string;
+}
+
 export interface ListaInativos {
   lancamentos: LancamentoInativo[];
   categorias: CategoriaInativa[];
   contas: ContaInativa[];
   contatos: ContatoInativo[];
+  orcamentos: OrcamentoInativo[];
+  recorrencias: RecorrenciaInativa[];
+  transferencias: TransferenciaInativa[];
   usuarios: UsuarioInativo[];
 }
 
@@ -68,6 +105,9 @@ export interface QuaisInativos {
   categorias: boolean;
   contas: boolean;
   contatos: boolean;
+  orcamentos: boolean;
+  recorrencias: boolean;
+  transferencias: boolean;
   usuarios: boolean;
 }
 
@@ -237,6 +277,92 @@ async function listarContatos(db: Db, titularId: string): Promise<ContatoInativo
   return linhas.map((c) => ({ ...c, impedimento: null }));
 }
 
+async function listarOrcamentos(db: Db, titularId: string): Promise<OrcamentoInativo[]> {
+  const linhas = await db
+    .select({
+      id: orcamento.id,
+      categoriaId: orcamento.categoriaId,
+      categoriaNome: categoria.nome,
+      valorPadrao: orcamento.valorPadrao,
+      inativadoEm: orcamento.inativadoEm,
+    })
+    .from(orcamento)
+    .innerJoin(categoria, eq(categoria.id, orcamento.categoriaId))
+    .where(and(eq(orcamento.titularId, titularId), eq(orcamento.ativo, false)))
+    .orderBy(desc(orcamento.inativadoEm), desc(orcamento.id));
+
+  return linhas.map((o) => ({ ...o, impedimento: null }));
+}
+
+async function listarRecorrencias(db: Db, titularId: string): Promise<RecorrenciaInativa[]> {
+  const linhas = await db
+    .select({
+      id: recorrencia.id,
+      descricao: recorrencia.descricao,
+      valor: recorrencia.valor,
+      frequencia: recorrencia.frequencia,
+      inicio: recorrencia.inicio,
+      fim: recorrencia.fim,
+      inativadoEm: recorrencia.inativadoEm,
+    })
+    .from(recorrencia)
+    .where(and(eq(recorrencia.titularId, titularId), eq(recorrencia.ativo, false)))
+    .orderBy(desc(recorrencia.inativadoEm), desc(recorrencia.id));
+  return linhas.map((r) => ({ ...r, impedimento: null }));
+}
+
+const contaOrigem = alias(conta, "conta_transferencia_origem");
+const contaDestino = alias(conta, "conta_transferencia_destino");
+
+async function listarTransferencias(db: Db, titularId: string): Promise<TransferenciaInativa[]> {
+  const linhas = await db
+    .select({
+      id: transferencia.id,
+      descricao: transferencia.descricao,
+      valor: transferencia.valor,
+      data: transferencia.data,
+      contaOrigemId: transferencia.contaOrigemId,
+      contaDestinoId: transferencia.contaDestinoId,
+      contaOrigemNome: contaOrigem.nome,
+      contaDestinoNome: contaDestino.nome,
+      origemAtiva: contaOrigem.ativo,
+      destinoAtiva: contaDestino.ativo,
+      inativadoEm: transferencia.inativadoEm,
+    })
+    .from(transferencia)
+    .innerJoin(contaOrigem, eq(contaOrigem.id, transferencia.contaOrigemId))
+    .innerJoin(contaDestino, eq(contaDestino.id, transferencia.contaDestinoId))
+    .where(and(eq(transferencia.titularId, titularId), eq(transferencia.ativo, false)))
+    .orderBy(desc(transferencia.inativadoEm), desc(transferencia.id));
+
+  return linhas.map((t) => {
+    let impedimento: Impedimento | null = null;
+    if (!t.origemAtiva) {
+      impedimento = {
+        codigo: "conta_inativa",
+        mensagem: "A conta de origem está inativa. Reative a conta primeiro",
+      };
+    } else if (!t.destinoAtiva) {
+      impedimento = {
+        codigo: "conta_inativa",
+        mensagem: "A conta de destino está inativa. Reative a conta primeiro",
+      };
+    }
+    return {
+      id: t.id,
+      descricao: t.descricao,
+      valor: t.valor,
+      data: t.data,
+      contaOrigemId: t.contaOrigemId,
+      contaDestinoId: t.contaDestinoId,
+      contaOrigemNome: t.contaOrigemNome,
+      contaDestinoNome: t.contaDestinoNome,
+      inativadoEm: t.inativadoEm,
+      impedimento,
+    };
+  });
+}
+
 async function listarUsuarios(db: Db, titularId: string): Promise<UsuarioInativo[]> {
   const linhas = await db
     .select({
@@ -284,11 +410,21 @@ export async function listarInativos(
     categorias: quais.categorias ? await listarCategorias(db, titularId) : [],
     contas: quais.contas ? await listarContas(db, titularId) : [],
     contatos: quais.contatos ? await listarContatos(db, titularId) : [],
+    orcamentos: quais.orcamentos ? await listarOrcamentos(db, titularId) : [],
+    recorrencias: quais.recorrencias ? await listarRecorrencias(db, titularId) : [],
+    transferencias: quais.transferencias ? await listarTransferencias(db, titularId) : [],
     usuarios: quais.usuarios ? await listarUsuarios(db, titularId) : [],
   };
 }
 
-export type EntidadeAdmin = "lancamento" | "categoria" | "conta" | "contato";
+export type EntidadeAdmin =
+  | "lancamento"
+  | "categoria"
+  | "conta"
+  | "contato"
+  | "orcamento"
+  | "recorrencia"
+  | "transferencia";
 
 /** Titular dono do registro, sem filtrar pelo titular da sessão (só o admin usa). */
 export async function titularDoRegistro(
@@ -326,6 +462,30 @@ export async function titularDoRegistro(
         .select({ titularId: contato.titularId })
         .from(contato)
         .where(eq(contato.id, id))
+        .limit(1);
+      return r?.titularId ?? null;
+    }
+    case "orcamento": {
+      const [r] = await db
+        .select({ titularId: orcamento.titularId })
+        .from(orcamento)
+        .where(eq(orcamento.id, id))
+        .limit(1);
+      return r?.titularId ?? null;
+    }
+    case "recorrencia": {
+      const [r] = await db
+        .select({ titularId: recorrencia.titularId })
+        .from(recorrencia)
+        .where(eq(recorrencia.id, id))
+        .limit(1);
+      return r?.titularId ?? null;
+    }
+    case "transferencia": {
+      const [r] = await db
+        .select({ titularId: transferencia.titularId })
+        .from(transferencia)
+        .where(eq(transferencia.id, id))
         .limit(1);
       return r?.titularId ?? null;
     }

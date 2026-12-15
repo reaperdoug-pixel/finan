@@ -6,6 +6,7 @@ export const MODULOS_TELA: { id: Modulo; nome: string }[] = [
   { id: "categorias", nome: "Categorias" },
   { id: "contas", nome: "Contas" },
   { id: "contatos", nome: "Contatos" },
+  { id: "orcamentos", nome: "Orçamentos" },
   { id: "log", nome: "Log" },
 ];
 

@@ -7,6 +7,8 @@ export type NomeIcone =
   | "categorias"
   | "contas"
   | "contatos"
+  | "orcamento"
+  | "transferencia"
   | "pf"
   | "pj"
   | "banco"
@@ -103,6 +105,20 @@ export function Icone({ nome }: { nome: NomeIcone }) {
           <rect x="4" y="3" width="16" height="18" rx="2" />
           <circle cx="12" cy="10" r="2.5" />
           <path d="M8 17a4 4 0 0 1 8 0" />
+        </svg>
+      );
+    case "transferencia":
+      return (
+        <svg {...svg}>
+          <path d="M4 8h14l-3-3M20 16H6l3 3" />
+        </svg>
+      );
+    case "orcamento":
+      return (
+        <svg {...svg}>
+          <circle cx="12" cy="12" r="8.5" />
+          <circle cx="12" cy="12" r="4" />
+          <circle cx="12" cy="12" r="0.8" fill="currentColor" stroke="none" />
         </svg>
       );
     case "pf":

@@ -149,6 +149,16 @@ Pessoas físicas (`pf`) ou jurídicas (`pj`) com quem o titular movimenta dinhei
 - `POST /contatos/:id/inativar` e `/reativar` `{ senha }`: permissão `excluir` + senha. Inativar só sem lançamentos ativos; reativar lançamento com contato inativo é recusado (409).
 - Permissões do módulo `contatos`. Outro titular: 404. Admin reativa de qualquer titular em `POST /admin/contatos/:id/reativar`.
 
+### Orçamentos (api/src/orcamentos)
+
+Orçamento mensal por categoria de despesa (folha ou mãe, somando as descendentes), com valor padrão repetido e ajuste por mês específico (decisão 54). Dinheiro em centavos; gasto é só despesa **realizada ativa** do mês na categoria e descendentes; previstos ficam à parte.
+
+- `GET /orcamentos?mes=AAAA-MM` (padrão: mês atual em São Paulo): lista orçamentos ativos com `valorPadrao`, `ajusteMes`, `limite`, `gasto`, `previsto`, `restante`, `percentual` e `estado` (`ok` < 80%, `atencao` ≥ 80%, `estourado` > 100%), mais totais.
+- `POST /orcamentos` `{ categoriaId, valorPadrao }` (`.strict()`): só categoria de despesa ativa do titular; uma ativa por categoria (`duplicado` 409).
+- `PATCH /orcamentos/:id` `{ valorPadrao?, mes?, valorMes? }` (`.strict()`): `mes` e `valorMes` vêm juntos; `valorMes: null` limpa o ajuste daquele mês. Sem mudança real, 200 e nada no log. Inativo não se altera.
+- `POST /orcamentos/:id/inativar` e `/reativar` `{ senha }`: permissão `excluir` + senha. Reativar exige categoria ativa e sem outro orçamento ativo na mesma categoria. Categoria com orçamento ativo não pode ser inativada (`impedimentos`, com `orcamentosAtivos`). Admin reativa qualquer titular em `POST /admin/orcamentos/:id/reativar`.
+- Tela `/orcamentos` (`web/src/telas/Orcamentos.tsx`), link na sidebar/menu mobile e na busca rápida; orçamentos inativos aparecem na tela **Inativos**. Ações de log: `orcamento.criado`, `orcamento.alterado`, `orcamento.inativado`, `orcamento.reativado`.
+
 ### Lançamentos (api/src/lancamentos)
 
 Receita ou despesa, só em categoria folha (sem subcategorias ativas; a API recusa e o banco também, via gatilho). Dinheiro em centavos (inteiro). Data no calendário (`AAAA-MM-DD`, sem hora). Transferência, recorrência, parcelas e previsão pela média ficam para a Fase 3.
@@ -158,6 +168,23 @@ Receita ou despesa, só em categoria folha (sem subcategorias ativas; a API recu
 - `PATCH /lancamentos/:id` `{ categoriaId?, contaId?, valor?, data?, descricao?, observacao?, natureza?, status? }` (`.strict()`). Sem mudança real, 200 e nada no log. Inativo não se altera. Editar realizado de mês passado é permitido (e vai para o log). Ao passar de `previsto` para `realizado`, o valor previsto original fica no registro (`valor_previsto_original`) e no log.
 - `POST /lancamentos/:id/inativar` e `/reativar` `{ senha }`: permissão `excluir` + senha. Reativar exige categoria e conta ativas; senão 409 com o motivo.
 - Permissões do módulo `lancamentos`. Outro titular: 404. Origem nesta fase: só `manual`.
+
+### Recorrências e parcelamento (api/src/recorrencias, api/src/lancamentos)
+
+- `GET /recorrencias?incluirInativas=true|false`: modelos ativos por padrão.
+- `POST /recorrencias` `{ categoriaId, contaId, contatoId?, valor, descricao, observacao?, natureza?, frequencia, inicio, fim? }` (`.strict()`): categoria folha ativa, conta/contato ativos; gera lançamentos previstos `origem = recorrencia` ligados por `recorrencia_id`. Sem `fim`, 12 ocorrências; com `fim`, até o fim (máximo 120). Datas mensais/anuais ajustam o dia ao último dia do mês (`api/src/datas.ts`). Exige `lancamentos.cadastrar` + `podeLancar` (e `contatos.ver` se houver contato).
+- `PATCH /recorrencias/:id` `{ categoriaId?, contaId?, contatoId?, valor?, descricao?, observacao?, natureza? }` (`.strict()`): atualiza o modelo e os previstos ativos com `data >= hoje`; passado e realizados não mudam. Retorna `lancamentosAtualizados`. Log `recorrencia.alterada`.
+- `POST /recorrencias/:id/inativar` e `/reativar` `{ senha }`: permissão `excluir` do módulo `lancamentos` + senha. Inativar inativa em cascata os previstos ativos ligados (realizados ficam). Reativar reativa previstos futuros e gera faltantes; exige categoria/conta/contato ativos. Admin reativa em `POST /admin/recorrencias/:id/reativar`.
+- `POST /lancamentos/parcelado` `{ ...campos do lançamento, parcelas }` (`.strict()`, 2–120 inteiro): cria N previstos com `origem = parcela`, `grupo_parcela_id` (UUID), `numero_parcela` e `total_parcelas`; datas mensais a partir da data inicial. Cada parcela é confirmada/editada/inativada como lançamento normal. Log `parcelamento.criado` + `lancamento.criado` por parcela. Campos novos no lançamento: `recorrenciaId`, `grupoParcelaId`, `numeroParcela`, `totalParcelas`; origem aceita `manual`, `recorrencia`, `media`, `parcela`.
+- Ações de log: `recorrencia.criada`, `recorrencia.alterada`, `recorrencia.inativada`, `recorrencia.reativada`, `parcelamento.criado`. Inativos lista recorrências; tela Lançamentos tem painel **Recorrências** e o formulário tem os modos de repetição/escopo.
+
+### Transferências (api/src/transferencias)
+
+- `GET /transferencias?incluirInativas=&dataDesde=&dataAte=&contaId=&limite=`: transferências ativas por padrão, mais recentes primeiro; exige `ver` em lançamentos.
+- `POST /transferencias` `{ contaOrigemId, contaDestinoId, valor, data, descricao, observacao? }` (`.strict()`): contas ativas do mesmo titular, diferentes; exige `lancamentos.cadastrar` + `ver` em contas. `PATCH /transferencias/:id` (`.strict()`) exige `lancamentos.alterar` + `ver` em contas.
+- O saldo da conta (`contas/servico.ts`) desconta transferências ativas enviadas e soma as recebidas; relatórios de receitas/despesas (Painel, Análises, Contatos, Orçamento) não leem a tabela `transferencia`. Inativar conta com transferência ativa é recusado (`transferenciasAtivas`).
+- `POST /transferencias/:id/inativar` e `/reativar` `{ senha }`: permissão `excluir` de `lancamentos` + senha; log `transferencia.criada/alterada/inativada/reativada` (o inativar guarda as duas contas). Reativar exige as duas contas ativas. Admin reativa em `POST /admin/transferencias/:id/reativar`.
+- Tela Lançamentos mostra as transferências junto dos lançamentos do período (ícone próprio); botão **Nova transferência** e edição/inativação; Inativos lista transferências inativas.
 
 ### Inativos (api/src/inativos)
 

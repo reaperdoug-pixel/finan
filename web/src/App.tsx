@@ -13,6 +13,7 @@ import { Lancamentos } from "./telas/Lancamentos";
 import { Log } from "./telas/Log";
 import { Login } from "./telas/Login";
 import { PainelGeral } from "./telas/Painel";
+import { Orcamentos } from "./telas/Orcamentos";
 import { Pessoas } from "./telas/Pessoas";
 import { Convite, Redefinicao } from "./telas/Publicas";
 import { Titulares } from "./telas/Titulares";
@@ -50,6 +51,7 @@ export function App() {
             <Route path="/categorias" element={<Categorias />} />
             <Route path="/contas" element={<Contas />} />
             <Route path="/contatos" element={<Contatos />} />
+            <Route path="/orcamentos" element={<Orcamentos />} />
             <Route path="/inativos" element={<Inativos />} />
             <Route path="/pessoas" element={<Pessoas />} />
             <Route path="/log" element={<Log />} />

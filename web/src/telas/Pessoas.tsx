@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AjudaContato } from "../componentes/Ajuda";
 import { api, ApiErro } from "../api";
 import { DialogoSenha } from "../componentes/DialogoSenha";
+import { EstadoVazio } from "../componentes/Estados";
 import { LinkConvite } from "../componentes/LinkConvite";
 import { useMe } from "../sessao";
 import { Modal } from "../componentes/Modal";
@@ -84,7 +85,7 @@ export function Pessoas() {
       {limite && limiteAtingido(limite) ? (
         <AjudaContato texto="Quer liberar mais acessos?" assunto="quero aumentar meu limite de acessos" />
       ) : null}
-      {erro ? <p className="erro">{erro}</p> : null}
+      {erro ? <p className="erro" role="alert">{erro}</p> : null}
       {link ? <LinkConvite link={link} /> : null}
       {convidando ? (
         <ConviteForm
@@ -98,7 +99,10 @@ export function Pessoas() {
       ) : null}
       <h2>Vinculados</h2>
       {usuarios.length === 0 ? (
-        <p className="vazio">Ninguém vinculado ainda</p>
+        <EstadoVazio
+          titulo="Ninguém vinculado ainda"
+          descricao="Use Novo convite para liberar acesso a alguém do seu espaço."
+        />
       ) : (
         <ul className="lista">
           {usuarios.map((u) => (

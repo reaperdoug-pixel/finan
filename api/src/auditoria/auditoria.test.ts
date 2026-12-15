@@ -248,6 +248,25 @@ async function percorrerOSistema(): Promise<void> {
   expect((await chamar(admin, "POST", `/contatos/${idContato}/inativar`, confirma)).statusCode).toBe(200);
   expect((await chamar(admin, "POST", `/contatos/${idContato}/reativar`, confirma)).statusCode).toBe(200);
 
+  const novoOrcamento = await chamar(admin, "POST", "/orcamentos", {
+    categoriaId: idCategoria,
+    valorPadrao: 20000,
+  });
+  expect(novoOrcamento.statusCode).toBe(201);
+  const idOrcamento = novoOrcamento.json().id as string;
+  const orcamentoAjustado = await chamar(admin, "PATCH", `/orcamentos/${idOrcamento}`, {
+    valorPadrao: 25000,
+    mes: "2026-11",
+    valorMes: 30000,
+  });
+  expect(orcamentoAjustado.statusCode).toBe(200);
+  expect((await chamar(admin, "POST", `/orcamentos/${idOrcamento}/inativar`, confirma)).statusCode).toBe(
+    200,
+  );
+  expect((await chamar(admin, "POST", `/orcamentos/${idOrcamento}/reativar`, confirma)).statusCode).toBe(
+    200,
+  );
+
   const lanc = await chamar(admin, "POST", "/lancamentos", {
     categoriaId: idCategoria,
     contaId: idConta,
@@ -266,6 +285,53 @@ async function percorrerOSistema(): Promise<void> {
   expect((await chamar(admin, "POST", `/lancamentos/${idLanc}/reativar`, confirma)).statusCode).toBe(
     200,
   );
+
+  // Recorrência: criar, alterar o modelo, inativar e reativar (com senha).
+  const novaRec = await chamar(admin, "POST", "/recorrencias", {
+    categoriaId: idCategoria,
+    contaId: idConta,
+    valor: 1500,
+    descricao: "Aluguel",
+    frequencia: "mensal",
+    inicio: "2026-11-13",
+    fim: "2026-11-13",
+  });
+  expect(novaRec.statusCode, novaRec.body).toBe(201);
+  const idRec = novaRec.json().id as string;
+  expect((await chamar(admin, "PATCH", `/recorrencias/${idRec}`, { valor: 1800 })).statusCode).toBe(200);
+  expect((await chamar(admin, "POST", `/recorrencias/${idRec}/inativar`, confirma)).statusCode).toBe(200);
+  expect((await chamar(admin, "POST", `/recorrencias/${idRec}/reativar`, confirma)).statusCode).toBe(200);
+
+  // Parcelamento em 2 vezes (uma ação de grupo + lançamentos criados).
+  const parcelado = await chamar(admin, "POST", "/lancamentos/parcelado", {
+    categoriaId: idCategoria,
+    contaId: idConta,
+    valor: 500,
+    data: "2026-11-13",
+    descricao: "Compra parcelada",
+    parcelas: 2,
+  });
+  expect(parcelado.statusCode, parcelado.body).toBe(201);
+
+  // Transferência: criar (com uma segunda conta), alterar, inativar, reativar.
+  const contaB = await chamar(admin, "POST", "/contas", { nome: "Banco B", tipo: "banco" });
+  expect(contaB.statusCode).toBe(201);
+  const idContaB = contaB.json().id as string;
+  const novaTransf = await chamar(admin, "POST", "/transferencias", {
+    contaOrigemId: idConta,
+    contaDestinoId: idContaB,
+    valor: 1000,
+    data: "2026-11-13",
+    descricao: "Transferência",
+  });
+  expect(novaTransf.statusCode, novaTransf.body).toBe(201);
+  const idTransf = novaTransf.json().id as string;
+  expect(
+    (await chamar(admin, "PATCH", `/transferencias/${idTransf}`, { descricao: "Transferência 2" }))
+      .statusCode,
+  ).toBe(200);
+  expect((await chamar(admin, "POST", `/transferencias/${idTransf}/inativar`, confirma)).statusCode).toBe(200);
+  expect((await chamar(admin, "POST", `/transferencias/${idTransf}/reativar`, confirma)).statusCode).toBe(200);
 
   // Troca da própria senha e volta à anterior (a sessão atual do admin é mantida).
   const senhaNova = "uma-senha-nova-bem-longa-9";

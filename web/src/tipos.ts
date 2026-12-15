@@ -23,6 +23,8 @@ export interface Me {
   csrfToken: string;
 }
 
+export type OrigemLancamento = "manual" | "recorrencia" | "media" | "parcela";
+
 export interface Lancamento {
   id: string;
   data: string;
@@ -32,11 +34,41 @@ export interface Lancamento {
   tipo: "receita" | "despesa";
   natureza: "fixa" | "variavel";
   status: "previsto" | "realizado";
-  origem: "manual";
+  origem: OrigemLancamento;
   categoriaId: string;
   contaId: string;
   contatoId: string | null;
   valorPrevistoOriginal: number | null;
+  recorrenciaId: string | null;
+  grupoParcelaId: string | null;
+  numeroParcela: number | null;
+  totalParcelas: number | null;
+  ativo: boolean;
+}
+
+export interface Recorrencia {
+  id: string;
+  categoriaId: string;
+  contaId: string;
+  contatoId: string | null;
+  valor: number;
+  descricao: string;
+  observacao: string | null;
+  natureza: "fixa" | "variavel";
+  frequencia: "mensal" | "anual";
+  inicio: string;
+  fim: string | null;
+  ativo: boolean;
+}
+
+export interface Transferencia {
+  id: string;
+  contaOrigemId: string;
+  contaDestinoId: string;
+  valor: number;
+  data: string;
+  descricao: string;
+  observacao: string | null;
   ativo: boolean;
 }
 
@@ -75,6 +107,33 @@ export interface Contato {
   aReceber: number;
   aPagar: number;
   totalLancamentos: number;
+}
+
+export type EstadoOrcamento = "ok" | "atencao" | "estourado";
+
+export interface Orcamento {
+  id: string;
+  categoriaId: string;
+  categoriaNome: string;
+  categoriaAtiva: boolean;
+  valorPadrao: number;
+  ajustes: Record<string, number>;
+  ajusteMes: number | null;
+  limite: number;
+  gasto: number;
+  previsto: number;
+  restante: number;
+  percentual: number;
+  estado: EstadoOrcamento;
+  ativo: boolean;
+}
+
+export interface ListaOrcamentos {
+  mes: string;
+  totalLimite: number;
+  totalGasto: number;
+  totalPrevisto: number;
+  orcamentos: Orcamento[];
 }
 
 export interface TotaisMes {
@@ -147,6 +206,29 @@ export interface ListaInativos {
   categorias: Array<InativoBase & { nome: string }>;
   contas: Array<InativoBase & { nome: string; tipo: string }>;
   contatos: Array<InativoBase & { nome: string; tipo: string; papel: string }>;
+  orcamentos: Array<
+    InativoBase & { categoriaId: string; categoriaNome: string; valorPadrao: number }
+  >;
+  recorrencias: Array<
+    InativoBase & {
+      descricao: string;
+      valor: number;
+      frequencia: "mensal" | "anual";
+      inicio: string;
+      fim: string | null;
+    }
+  >;
+  transferencias: Array<
+    InativoBase & {
+      descricao: string;
+      valor: number;
+      data: string;
+      contaOrigemId: string;
+      contaDestinoId: string;
+      contaOrigemNome: string;
+      contaDestinoNome: string;
+    }
+  >;
   usuarios: Array<InativoBase & { email: string }>;
 }
 

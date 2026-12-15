@@ -161,6 +161,16 @@ export function BuscaRapida({ aberto, aoFechar }: { aberto: boolean; aoFechar: (
         para: "/contatos",
       });
     }
+    if (permissoes.orcamentos.ver) {
+      itens.push({
+        id: "tela-orcamentos",
+        grupo: "Telas",
+        titulo: "Orçamento",
+        detalhe: "Limites mensais por categoria",
+        icone: "orcamento",
+        para: "/orcamentos",
+      });
+    }
     if (permissoes.categorias.ver) {
       itens.push({
         id: "tela-categorias",

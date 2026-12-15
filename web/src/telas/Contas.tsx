@@ -2,6 +2,7 @@ import { formatBRL, parseBRLToCents } from "@finan/shared";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, ApiErro } from "../api";
 import { DialogoSenha } from "../componentes/DialogoSenha";
+import { EstadoVazio } from "../componentes/Estados";
 import { Icone, iconeConta } from "../componentes/Icones";
 import { Modal } from "../componentes/Modal";
 import { rotuloTipo } from "../formato";
@@ -38,7 +39,7 @@ export function Contas() {
           </button>
         ) : null}
       </div>
-      {erro ? <p className="erro">{erro}</p> : null}
+      {erro ? <p className="erro" role="alert">{erro}</p> : null}
       {form ? (
         <FormConta
           inicial={form === "nova" ? null : form}
@@ -50,7 +51,10 @@ export function Contas() {
         />
       ) : null}
       {lista.length === 0 ? (
-        <p className="vazio">Nenhuma conta ainda. Crie uma carteira para começar a lançar</p>
+        <EstadoVazio
+          titulo="Nenhuma conta ainda"
+          descricao="Crie uma carteira para começar a lançar."
+        />
       ) : (
         <>
           <p className="total-conta">

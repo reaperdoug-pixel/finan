@@ -1,6 +1,7 @@
 import { formatBRL } from "@finan/shared";
 import { Link } from "react-router-dom";
 import { ControlesVisao, useDadosPainel } from "../componentes/ControlesPainel";
+import { EstadoVazio } from "../componentes/Estados";
 import {
   Delta,
   GraficoCategorias,
@@ -48,7 +49,7 @@ export function Analises() {
         contas={dados?.contas?.itens}
       />
 
-      {erro ? <p className="erro">{erro}</p> : null}
+      {erro ? <p className="erro" role="alert">{erro}</p> : null}
       {!dados && !erro ? <SkeletonAnalises /> : null}
       {dados ? <ConteudoAnalises p={dados} /> : null}
     </>
@@ -72,9 +73,15 @@ function ConteudoAnalises({ p }: { p: DadosPainel }) {
     p.atrasados.quantidade === 0;
   if (vazio) {
     return (
-      <p className="vazio">
-        Ainda não há lançamentos para analisar. <Link to="/lancamentos">Registre o primeiro</Link>
-      </p>
+      <EstadoVazio
+        titulo="Ainda não há lançamentos para analisar"
+        descricao="Registre o primeiro lançamento para ver a evolução do mês."
+        acao={
+          <Link to="/lancamentos" className="btn-sec">
+            Registre o primeiro
+          </Link>
+        }
+      />
     );
   }
   const qsConta = p.contaId ? `&contaId=${p.contaId}` : "";

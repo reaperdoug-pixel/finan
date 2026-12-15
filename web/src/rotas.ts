@@ -11,6 +11,7 @@ export function rotaInicial(p: Permissoes, papel: Papel): string {
   if (p.contatos.ver) return "/contatos";
   if (p.categorias.ver) return "/categorias";
   if (p.contas.ver) return "/contas";
+  if (p.orcamentos.ver) return "/orcamentos";
   if (papel !== "vinculado") return "/pessoas";
   if (p.log.ver) return "/log";
   return "/inativos";

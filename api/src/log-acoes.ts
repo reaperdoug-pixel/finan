@@ -39,10 +39,23 @@ export const ACOES_LOG = {
   contatoAlterado: "contato.alterado",
   contatoInativado: "contato.inativado",
   contatoReativado: "contato.reativado",
+  orcamentoCriado: "orcamento.criado",
+  orcamentoAlterado: "orcamento.alterado",
+  orcamentoInativado: "orcamento.inativado",
+  orcamentoReativado: "orcamento.reativado",
   lancamentoCriado: "lancamento.criado",
   lancamentoAlterado: "lancamento.alterado",
   lancamentoInativado: "lancamento.inativado",
   lancamentoReativado: "lancamento.reativado",
+  parcelamentoCriado: "parcelamento.criado",
+  recorrenciaCriada: "recorrencia.criada",
+  recorrenciaAlterada: "recorrencia.alterada",
+  recorrenciaInativada: "recorrencia.inativada",
+  recorrenciaReativada: "recorrencia.reativada",
+  transferenciaCriada: "transferencia.criada",
+  transferenciaAlterada: "transferencia.alterada",
+  transferenciaInativada: "transferencia.inativada",
+  transferenciaReativada: "transferencia.reativada",
 } as const;
 
 export type AcaoLog = (typeof ACOES_LOG)[keyof typeof ACOES_LOG];

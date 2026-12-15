@@ -27,6 +27,7 @@ describe("rotaInicial", () => {
     expect(rotaInicial(semNada({ contatos: { ver: true } }), "vinculado")).toBe("/contatos");
     expect(rotaInicial(semNada({ categorias: { ver: true } }), "vinculado")).toBe("/categorias");
     expect(rotaInicial(semNada({ contas: { ver: true } }), "vinculado")).toBe("/contas");
+    expect(rotaInicial(semNada({ orcamentos: { ver: true } }), "vinculado")).toBe("/orcamentos");
     expect(rotaInicial(semNada(), "titular")).toBe("/pessoas");
     expect(rotaInicial(semNada({ log: { ver: true } }), "vinculado")).toBe("/log");
     expect(rotaInicial(semNada(), "vinculado")).toBe("/inativos");

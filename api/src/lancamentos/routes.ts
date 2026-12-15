@@ -7,6 +7,7 @@ import type { AuthConfig } from "../auth/routes.js";
 import {
   alterarLancamento,
   criarLancamento,
+  criarParcelamento,
   ErroLancamento,
   inativarLancamento,
   listarLancamentos,
@@ -54,6 +55,16 @@ const corpoCriar = z.object({
   natureza: natureza.optional(),
   status: status.optional(),
 });
+
+const corpoParcelado = corpoCriar
+  .extend({
+    parcelas: z
+      .number()
+      .int("O número de parcelas deve ser inteiro")
+      .min(2, "O parcelamento precisa de pelo menos 2 parcelas")
+      .max(120, "O parcelamento pode ter no máximo 120 parcelas"),
+  })
+  .strict();
 
 const corpoAlterar = z
   .object({
@@ -139,6 +150,29 @@ export function rotasLancamentos(app: FastifyInstance, cfg: AuthConfig): void {
     }
     try {
       const criado = await criarLancamento(
+        db,
+        { titularId: req.sessao.usuario.titularId, usuarioId: req.sessao.usuario.id, ip: req.ip },
+        corpo.data,
+      );
+      return reply.code(201).send(criado);
+    } catch (e) {
+      if (e instanceof ErroLancamento) return responderErro(reply, e);
+      throw e;
+    }
+  });
+
+  app.post("/lancamentos/parcelado", async (req, reply) => {
+    if (!exigirPermissao(req, reply, "lancamentos", "cadastrar")) return reply;
+    if (!podeLancar(req.sessao)) return reply.code(403).send({ erro: "Sem permissão" });
+    const corpo = corpoParcelado.safeParse(req.body);
+    if (!corpo.success) {
+      return reply.code(400).send({ erro: corpo.error.issues[0]?.message ?? "Dados inválidos" });
+    }
+    if (corpo.data.contatoId && !temPermissao(req.sessao, "contatos", "ver")) {
+      return reply.code(403).send({ erro: "Sem permissão" });
+    }
+    try {
+      const criado = await criarParcelamento(
         db,
         { titularId: req.sessao.usuario.titularId, usuarioId: req.sessao.usuario.id, ip: req.ip },
         corpo.data,

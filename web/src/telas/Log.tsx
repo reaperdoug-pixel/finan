@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiErro } from "../api";
+import { EstadoVazio } from "../componentes/Estados";
 import type { LinhaLog } from "../tipos";
 
 export function Log() {
@@ -26,9 +27,9 @@ export function Log() {
           <p className="meta">Só leitura. Nada daqui se apaga ou se altera</p>
         </div>
       </div>
-      {erro ? <p className="erro">{erro}</p> : null}
+      {erro ? <p className="erro" role="alert">{erro}</p> : null}
       {itens.length === 0 ? (
-        <p className="vazio">Nenhum registro ainda</p>
+        <EstadoVazio titulo="Nenhum registro ainda" descricao="As ações do sistema aparecem aqui em ordem." />
       ) : (
         <ul className="lista log">
           {itens.map((l) => (

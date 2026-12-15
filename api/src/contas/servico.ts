@@ -1,7 +1,7 @@
-import { and, asc, count, eq } from "drizzle-orm";
+import { and, asc, count, eq, or } from "drizzle-orm";
 import { camposInativacao, camposReativacao } from "../ciclo-de-vida.js";
 import type { Db } from "../db/client.js";
-import { conta, lancamento } from "../db/schema.js";
+import { conta, lancamento, transferencia } from "../db/schema.js";
 import { registrarLog } from "../log.js";
 
 export type TipoConta = "carteira" | "banco" | "cartao";
@@ -105,30 +105,71 @@ async function contarLancamentosAtivos(tx: Tx, titularId: string, id: string): P
   return r?.n ?? 0;
 }
 
+async function contarTransferenciasAtivas(tx: Tx, titularId: string, id: string): Promise<number> {
+  const [r] = await tx
+    .select({ n: count() })
+    .from(transferencia)
+    .where(
+      and(
+        eq(transferencia.titularId, titularId),
+        eq(transferencia.ativo, true),
+        or(
+          eq(transferencia.contaOrigemId, id),
+          eq(transferencia.contaDestinoId, id),
+        ),
+      ),
+    );
+  return r?.n ?? 0;
+}
+
 async function calcularSaldo(
   db: Pick<Tx, "select">,
   titularId: string,
   contaId: string,
   saldoInicial: number,
 ): Promise<number> {
-  const rows = await db
-    .select({ tipo: lancamento.tipo, valor: lancamento.valor })
-    .from(lancamento)
-    .where(
-      and(
-        eq(lancamento.titularId, titularId),
-        eq(lancamento.contaId, contaId),
-        eq(lancamento.ativo, true),
-        eq(lancamento.status, "realizado"),
+  const [rows, transferencias] = await Promise.all([
+    db
+      .select({ tipo: lancamento.tipo, valor: lancamento.valor })
+      .from(lancamento)
+      .where(
+        and(
+          eq(lancamento.titularId, titularId),
+          eq(lancamento.contaId, contaId),
+          eq(lancamento.ativo, true),
+          eq(lancamento.status, "realizado"),
+        ),
       ),
-    );
+    db
+      .select({
+        contaOrigemId: transferencia.contaOrigemId,
+        contaDestinoId: transferencia.contaDestinoId,
+        valor: transferencia.valor,
+      })
+      .from(transferencia)
+      .where(
+        and(
+          eq(transferencia.titularId, titularId),
+          eq(transferencia.ativo, true),
+          or(
+            eq(transferencia.contaOrigemId, contaId),
+            eq(transferencia.contaDestinoId, contaId),
+          ),
+        ),
+      ),
+  ]);
   const feitos: { tipo: TipoLancamento; valor: number }[] = [];
   for (const r of rows) {
     if ((r.tipo === "receita" || r.tipo === "despesa") && r.valor != null) {
       feitos.push({ tipo: r.tipo, valor: r.valor });
     }
   }
-  return saldoDaConta(saldoInicial, feitos);
+  let saldo = saldoDaConta(saldoInicial, feitos);
+  for (const t of transferencias) {
+    if (t.contaOrigemId === contaId) saldo -= t.valor;
+    if (t.contaDestinoId === contaId) saldo += t.valor;
+  }
+  return saldo;
 }
 
 export async function listarContas(
@@ -261,12 +302,16 @@ export async function inativarConta(db: Db, ctx: Contexto, id: string): Promise<
     if (!c.ativo) throw new ErroConta("ja_inativa", "A conta já está inativa");
 
     const lancamentosAtivos = await contarLancamentosAtivos(tx, ctx.titularId, c.id);
-    if (lancamentosAtivos > 0) {
+    const transferenciasAtivas = await contarTransferenciasAtivas(tx, ctx.titularId, c.id);
+    if (lancamentosAtivos > 0 || transferenciasAtivas > 0) {
+      const faltam: string[] = [];
+      if (lancamentosAtivos > 0) faltam.push(`${lancamentosAtivos} lançamento(s) ativo(s)`);
+      if (transferenciasAtivas > 0) faltam.push(`${transferenciasAtivas} transferência(s) ativa(s)`);
       throw new ErroConta(
         "impedimentos",
-        `Não é possível inativar: ainda há ${lancamentosAtivos} lançamento(s) ativo(s). ` +
-          "Inative os lançamentos primeiro",
-        { lancamentosAtivos },
+        `Não é possível inativar: ainda há ${faltam.join(" e ")}. ` +
+          "Inative os lançamentos e as transferências primeiro",
+        { lancamentosAtivos, transferenciasAtivas },
       );
     }
 

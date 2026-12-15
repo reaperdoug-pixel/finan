@@ -3,9 +3,13 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, ApiErro } from "../api";
 import { DialogoSenha } from "../componentes/DialogoSenha";
+import { EsqueletoLista, EstadoVazio } from "../componentes/Estados";
 import { folhasDaArvore, FormLancamento } from "../componentes/FormLancamento";
+import { FormTransferencia } from "../componentes/FormTransferencia";
+import { Icone } from "../componentes/Icones";
 import {
   deslocarMes,
+  formatarData,
   formatarDiaGrupo,
   formatarMes,
   hojeSP,
@@ -15,18 +19,32 @@ import {
 } from "../formato";
 import { podeLancar } from "../rotas";
 import { useMe } from "../sessao";
-import type { Categoria, Conta, Contato, Lancamento } from "../tipos";
+import type { Categoria, Conta, Contato, Lancamento, Recorrencia, Transferencia } from "../tipos";
 
 const LIMITE_PAGINA = 50;
 
-function gruposPorDia(lista: Lancamento[]): { data: string; itens: Lancamento[] }[] {
-  const grupos: { data: string; itens: Lancamento[] }[] = [];
+type ItemDia =
+  | { tipo: "lancamento"; l: Lancamento }
+  | { tipo: "transferencia"; t: Transferencia };
+
+function gruposPorDia(
+  lista: Lancamento[],
+  transferencias: Transferencia[],
+): { data: string; itens: ItemDia[] }[] {
+  const porData = new Map<string, ItemDia[]>();
   for (const l of lista) {
-    const ultimo = grupos[grupos.length - 1];
-    if (ultimo && ultimo.data === l.data) ultimo.itens.push(l);
-    else grupos.push({ data: l.data, itens: [l] });
+    const itens = porData.get(l.data) ?? [];
+    itens.push({ tipo: "lancamento", l });
+    porData.set(l.data, itens);
   }
-  return grupos;
+  for (const t of transferencias) {
+    const itens = porData.get(t.data) ?? [];
+    itens.push({ tipo: "transferencia", t });
+    porData.set(t.data, itens);
+  }
+  return [...porData.entries()]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([data, itens]) => ({ data, itens }));
 }
 
 function mesValido(v: string | null): string {
@@ -63,6 +81,14 @@ export function Lancamentos() {
   const [erro, setErro] = useState<string | null>(null);
   const [editando, setEditando] = useState<Lancamento | "novo" | null>(null);
   const [inativarId, setInativarId] = useState<string | null>(null);
+  const [transferencias, setTransferencias] = useState<Transferencia[]>([]);
+  const [editandoTransferencia, setEditandoTransferencia] = useState<
+    Transferencia | "nova" | null
+  >(null);
+  const [inativarTransferenciaId, setInativarTransferenciaId] = useState<string | null>(null);
+  const [verRecorrencias, setVerRecorrencias] = useState(false);
+  const [recorrencias, setRecorrencias] = useState<Recorrencia[]>([]);
+  const [inativarRecorrencia, setInativarRecorrencia] = useState<Recorrencia | null>(null);
   const [recarregarSeq, setRecarregarSeq] = useState(0);
   const [mostrarFiltros, setMostrarFiltros] = useState(
     Boolean(
@@ -80,6 +106,8 @@ export function Lancamentos() {
   const podeVerContas = permissoes.contas.ver;
   const podeVerContatos = permissoes.contatos.ver;
   const podeCriar = podeLancar(permissoes);
+  const podeVerTransferencias = permissoes.lancamentos.ver && permissoes.contas.ver;
+  const podeTransferir = permissoes.lancamentos.cadastrar && permissoes.contas.ver;
   const qtdFiltros = [
     todosMeses,
     tipoFiltro,
@@ -120,6 +148,16 @@ export function Lancamentos() {
     [mes, todosMeses, tipoFiltro, statusFiltro, contaFiltro, catFiltro, contatoFiltro, buscaFiltro],
   );
 
+  const montarQueryTransferencias = useCallback(() => {
+    const q = new URLSearchParams();
+    if (!todosMeses) {
+      q.set("dataDesde", primeiroDiaDoMes(`${mes}-01`));
+      q.set("dataAte", ultimoDiaDoMes(`${mes}-01`));
+    }
+    if (contaFiltro) q.set("contaId", contaFiltro);
+    return q.toString();
+  }, [mes, todosMeses, contaFiltro]);
+
   // Carrega listas auxiliares só se o usuário tiver permissão (evita 403 para vinculados parciais).
   useEffect(() => {
     let ativo = true;
@@ -157,13 +195,24 @@ export function Lancamentos() {
     let ativo = true;
     setErro(null);
     setCarregando(true);
-    api<{ lancamentos: Lancamento[]; total: number }>(`/lancamentos?${montarQuery(1)}`)
-      .then((l) => {
-        if (!ativo) return;
-        setLista(l.lancamentos);
-        setTotal(l.total);
-        setPagina(1);
-      })
+    const pLanc = api<{ lancamentos: Lancamento[]; total: number }>(
+      `/lancamentos?${montarQuery(1)}`,
+    ).then((l) => {
+      if (!ativo) return;
+      setLista(l.lancamentos);
+      setTotal(l.total);
+      setPagina(1);
+    });
+    const pTransf = podeVerTransferencias
+      ? api<{ transferencias: Transferencia[] }>(
+          `/transferencias?${montarQueryTransferencias()}`,
+        ).then((r) => {
+          if (ativo) setTransferencias(r.transferencias);
+        })
+      : Promise.resolve().then(() => {
+          if (ativo) setTransferencias([]);
+        });
+    void Promise.all([pLanc, pTransf])
       .catch((e) => {
         if (ativo) setErro(e instanceof ApiErro ? e.message : "Falha ao carregar");
       })
@@ -173,7 +222,22 @@ export function Lancamentos() {
     return () => {
       ativo = false;
     };
-  }, [montarQuery, recarregarSeq]);
+  }, [montarQuery, montarQueryTransferencias, podeVerTransferencias, recarregarSeq]);
+
+  useEffect(() => {
+    if (!verRecorrencias) return;
+    let ativo = true;
+    api<{ recorrencias: Recorrencia[] }>("/recorrencias")
+      .then((r) => {
+        if (ativo) setRecorrencias(r.recorrencias);
+      })
+      .catch((e) => {
+        if (ativo) setErro(e instanceof ApiErro ? e.message : "Falha ao carregar recorrências");
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [verRecorrencias, recarregarSeq]);
 
   async function carregarMais() {
     const prox = pagina + 1;
@@ -209,6 +273,15 @@ export function Lancamentos() {
   const temFiltro = Boolean(
     todosMeses || tipoFiltro || statusFiltro || contaFiltro || catFiltro || contatoFiltro || buscaFiltro,
   );
+  const termoBusca = buscaFiltro.trim().toLowerCase();
+  const transferenciasVisiveis =
+    podeVerTransferencias && !tipoFiltro && !statusFiltro && !catFiltro && !contatoFiltro
+      ? transferencias.filter((t) => {
+          if (!termoBusca) return true;
+          return `${t.descricao} ${t.observacao ?? ""}`.toLowerCase().includes(termoBusca);
+        })
+      : [];
+  const temItens = lista.length > 0 || transferenciasVisiveis.length > 0;
 
   return (
     <>
@@ -257,6 +330,23 @@ export function Lancamentos() {
           >
             {qtdFiltros > 0 ? `Filtros (${qtdFiltros})` : "Filtros"}
           </button>
+          <button
+            type="button"
+            className="btn-sec"
+            aria-expanded={verRecorrencias}
+            onClick={() => setVerRecorrencias((v) => !v)}
+          >
+            Recorrências
+          </button>
+          {podeTransferir ? (
+            <button
+              type="button"
+              className="btn-sec"
+              onClick={() => setEditandoTransferencia("nova")}
+            >
+              Nova transferência
+            </button>
+          ) : null}
           {podeCriar ? (
             <button type="button" className="btn cab-novo" onClick={() => setEditando("novo")}>
               Novo lançamento
@@ -264,6 +354,51 @@ export function Lancamentos() {
           ) : null}
         </div>
       </div>
+
+      {verRecorrencias ? (
+        <section className="pn-card rec-painel" aria-label="Recorrências ativas">
+          <div className="pn-titulo">
+            <div>
+              <h2>Recorrências ativas</h2>
+              <p className="pn-subtitulo">
+                Editar pelo lançamento recorrente permite aplicar só neste mês ou no modelo todo
+              </p>
+            </div>
+          </div>
+          {recorrencias.length === 0 ? (
+            <p className="meta">Nenhuma recorrência ativa no momento.</p>
+          ) : (
+            <ul className="lista">
+              {recorrencias.map((r) => (
+                <li key={r.id}>
+                  <strong>{r.descricao}</strong>
+                  <span className="valor">{formatBRL(r.valor)}</span>
+                  <span className="meta">
+                    <span className="pilula">{r.frequencia === "mensal" ? "Mensal" : "Anual"}</span>
+                    {nomeCat(r.categoriaId) ? <span>{nomeCat(r.categoriaId)}</span> : null}
+                    {nomeConta(r.contaId) ? <span>{nomeConta(r.contaId)}</span> : null}
+                    <span>
+                      Início {formatarData(r.inicio)}
+                      {r.fim ? ` · até ${formatarData(r.fim)}` : ""}
+                    </span>
+                  </span>
+                  {permissoes.lancamentos.excluir ? (
+                    <div className="acoes">
+                      <button
+                        type="button"
+                        className="btn-perigo"
+                        onClick={() => setInativarRecorrencia(r)}
+                      >
+                        Inativar
+                      </button>
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
 
       {filtrosVisiveis ? (
       <div className="barra-filtros" aria-label="Filtros de lançamentos">
@@ -393,7 +528,7 @@ export function Lancamentos() {
         </div>
       ) : null}
 
-      {erro ? <p className="erro">{erro}</p> : null}
+      {erro ? <p className="erro" role="alert">{erro}</p> : null}
       {editando ? (
         <FormLancamento
           inicial={editando === "novo" ? null : editando}
@@ -408,20 +543,78 @@ export function Lancamentos() {
           }}
         />
       ) : null}
+      {editandoTransferencia ? (
+        <FormTransferencia
+          inicial={editandoTransferencia === "nova" ? null : editandoTransferencia}
+          contas={contas}
+          aoCancelar={() => setEditandoTransferencia(null)}
+          aoSalvo={async () => {
+            setEditandoTransferencia(null);
+            setRecarregarSeq((n) => n + 1);
+          }}
+        />
+      ) : null}
       {carregando ? (
-        <p className="vazio">Carregando…</p>
-      ) : lista.length === 0 ? (
-        <p className="vazio">
-          {temFiltro ? "Nenhum lançamento encontrado com esses filtros" : "Nenhum lançamento neste mês"}
-        </p>
+        <EsqueletoLista linhas={6} rotulo="Carregando lançamentos" />
+      ) : !temItens ? (
+        <EstadoVazio
+          titulo={
+            temFiltro ? "Nenhum lançamento com esses filtros" : "Nenhum lançamento neste mês"
+          }
+          descricao={
+            temFiltro
+              ? "Ajuste os filtros ou procure em outro período."
+              : "Registre uma entrada ou saída para começar."
+          }
+        />
       ) : (
         <>
           <ul className="lista">
-            {gruposPorDia(lista).flatMap((g) => [
+            {gruposPorDia(lista, transferenciasVisiveis).flatMap((g) => [
               <li key={`dia-${g.data}`} className="dia-row">
                 {formatarDiaGrupo(g.data)}
               </li>,
-              ...g.itens.map((l) => {
+              ...g.itens.map((item) => {
+                if (item.tipo === "transferencia") {
+                  const t = item.t;
+                  return (
+                    <li key={`transf-${t.id}`} className="caderno transferencia">
+                      <span className="marca-tipo transferencia" aria-hidden="true">
+                        <Icone nome="transferencia" />
+                      </span>
+                      <strong>{t.descricao}</strong>
+                      <span className="valor">{formatBRL(t.valor)}</span>
+                      <span className="meta">
+                        <span className="pilula">Transferência</span>
+                        <span>
+                          {nomeConta(t.contaOrigemId)} → {nomeConta(t.contaDestinoId)}
+                        </span>
+                        {t.observacao ? <span className="obs">· {t.observacao}</span> : null}
+                      </span>
+                      <div className="acoes">
+                        {permissoes.lancamentos.alterar && podeVerContas ? (
+                          <button
+                            type="button"
+                            className="btn-sec"
+                            onClick={() => setEditandoTransferencia(t)}
+                          >
+                            Editar
+                          </button>
+                        ) : null}
+                        {permissoes.lancamentos.excluir ? (
+                          <button
+                            type="button"
+                            className="btn-perigo"
+                            onClick={() => setInativarTransferenciaId(t.id)}
+                          >
+                            Inativar
+                          </button>
+                        ) : null}
+                      </div>
+                    </li>
+                  );
+                }
+                const l = item.l;
                 const cat = nomeCat(l.categoriaId);
                 const cta = nomeConta(l.contaId);
                 const cto = nomeContato(l.contatoId);
@@ -439,6 +632,12 @@ export function Lancamentos() {
                       {cat ? <span className={`pilula ${l.tipo}`}>{cat}</span> : null}
                       {cto ? <span className="pilula">{cto}</span> : null}
                       {cta ? <span>{cta}</span> : null}
+                      {l.origem === "recorrencia" ? <span>· Recorrente</span> : null}
+                      {l.origem === "parcela" && l.numeroParcela && l.totalParcelas ? (
+                        <span>
+                          · Parcela {l.numeroParcela}/{l.totalParcelas}
+                        </span>
+                      ) : null}
                       {l.status === "previsto" ? <span>· {rotuloTipo(l.status)}</span> : null}
                       {l.natureza === "fixa" ? <span>· Fixa</span> : null}
                       {l.observacao ? <span className="obs">· {l.observacao}</span> : null}
@@ -493,6 +692,34 @@ export function Lancamentos() {
           aoConfirmar={async (senha) => {
             await api(`/lancamentos/${inativarId}/inativar`, { method: "POST", body: { senha } });
             setInativarId(null);
+            setRecarregarSeq((n) => n + 1);
+          }}
+        />
+      ) : null}
+      {inativarTransferenciaId ? (
+        <DialogoSenha
+          titulo="Inativar transferência"
+          aoFechar={() => setInativarTransferenciaId(null)}
+          aoConfirmar={async (senha) => {
+            await api(`/transferencias/${inativarTransferenciaId}/inativar`, {
+              method: "POST",
+              body: { senha },
+            });
+            setInativarTransferenciaId(null);
+            setRecarregarSeq((n) => n + 1);
+          }}
+        />
+      ) : null}
+      {inativarRecorrencia ? (
+        <DialogoSenha
+          titulo={`Inativar recorrência de ${inativarRecorrencia.descricao}`}
+          aoFechar={() => setInativarRecorrencia(null)}
+          aoConfirmar={async (senha) => {
+            await api(`/recorrencias/${inativarRecorrencia.id}/inativar`, {
+              method: "POST",
+              body: { senha },
+            });
+            setInativarRecorrencia(null);
             setRecarregarSeq((n) => n + 1);
           }}
         />

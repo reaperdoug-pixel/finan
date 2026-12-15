@@ -31,7 +31,7 @@ export function Categorias() {
           </button>
         ) : null}
       </div>
-      {erro ? <p className="erro">{erro}</p> : null}
+      {erro ? <p className="erro" role="alert">{erro}</p> : null}
       {nova ? (
         <FormCategoria
           pai={nova.pai}

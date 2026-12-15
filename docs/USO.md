@@ -44,6 +44,7 @@ Um login certo zera a contagem do e-mail (no admin, a daquela conexão); a conta
 2. **Categorias**: o espaço já vem com um conjunto padrão. Ajuste nomes e crie subcategorias se quiser.
 3. **Contatos** (opcional): pessoas e empresas para quem você paga ou de quem recebe.
 4. **Lançamentos**: a partir daqui, registre cada entrada e saída.
+5. **Orçamento** (opcional): defina um limite mensal por categoria de despesa.
 
 ## 3. Telas do dia a dia
 
@@ -68,6 +69,17 @@ Para lançar, clique em **Novo lançamento** e preencha:
 
 Quando um previsto acontecer, edite o lançamento e mude o status para Realizado.
 
+**Repetição, recorrência e parcelamento**
+
+No formulário de novo lançamento, o campo **Repetição** permite:
+- **Não repetir**: um lançamento comum.
+- **Recorrente (mensal ou anual)**: escolha a frequência e, se quiser, uma data final. Os lançamentos entram como **previstos**; sem data final são geradas as próximas 12 ocorrências. Editar um lançamento recorrente pergunta se a alteração vale **só para este lançamento** ou para o **modelo de recorrência** (que atualiza os previstos de hoje em diante, sem mexer no passado nem nos realizados). No botão **Recorrências** da tela Lançamentos aparecem os modelos ativos, que podem ser inativados com a sua senha (os previstos ligados são inativados em cascata; realizados ficam).
+- **Parcelado em N vezes**: informe o número de parcelas (2 a 120); cada parcela vira um lançamento previsto com o número da parcela, na mesma data do mês seguinte. Cada uma é confirmada como Realizado separadamente.
+
+**Transferências e fatura do cartão**
+
+Use **Nova transferência** na tela Lançamentos para mover dinheiro entre contas suas (banco → carteira, banco → cartão). A transferência baixa o saldo da origem e aumenta o destino, mas não conta como receita nem despesa no Painel, Análises, Contatos ou Orçamento. Para pagar a fatura do cartão, escolha o banco como origem e o cartão como destino. Transferências também podem ser editadas e inativadas com a sua senha; a conta só pode ser inativada quando não há transferência ativa ligada a ela.
+
 ### Contas
 Carteira, banco e cartão. Saldo = saldo inicial + lançamentos **realizados**.
 
@@ -76,6 +88,9 @@ Carteira, banco e cartão. Saldo = saldo inicial + lançamentos **realizados**.
 
 ### Contatos
 Clientes, fornecedores ou os dois, com CPF/CNPJ e observação opcionais. Cada contato mostra quanto foi pago e recebido e quanto falta pagar ou receber (os previstos).
+
+### Orçamento
+Limite mensal por categoria de despesa, na folha ou na mãe (a mãe soma as subcategorias). Cada orçamento tem um **valor padrão** para todo mês e pode receber um **ajuste só para um mês específico** em **Editar**. A tela mostra o gasto **realizado** do mês, o **previsto** à parte, a barra de progresso e o estado: dentro do limite, **atenção** a partir de 80% e **estourado** acima de 100%. O mês pode ser trocado pelas setas. Inativar um orçamento pede a sua senha e ele pode ser reativado em **Inativos**. Para inativar uma categoria, é preciso inativar antes o orçamento dela.
 
 ### Análises
 Gráficos dos últimos 6 meses, para onde foi e de onde veio o dinheiro, fixas × variáveis e o **fôlego do saldo** (quantos dias o saldo aguenta no ritmo de gasto do mês).

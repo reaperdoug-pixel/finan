@@ -244,7 +244,7 @@ test.describe("telas", () => {
     await expect(cartao).toContainText(cnpj);
     // Letras com dígitos do próprio CNPJ: não é número de documento, então não casa por ele.
     await busca.fill(`zzz inexistente ${digitos.slice(0, 6)}`);
-    await expect(page.getByText("Nenhum contato encontrado com este filtro")).toBeVisible();
+    await expect(page.getByText("Nenhum contato com este filtro")).toBeVisible();
   });
 
   test("cadastra contato e acompanha o que ele deve e o que já pagou", async ({ page }) => {
@@ -350,7 +350,7 @@ test.describe("telas", () => {
 
     // Só curingas, sem nada que case: mensagem de vazio, e não a lista inteira.
     await buscarLancamentos(page, `${s}%_%`);
-    await expect(page.getByText("Nenhum lançamento encontrado com esses filtros")).toBeVisible();
+    await expect(page.getByText("Nenhum lançamento com esses filtros")).toBeVisible();
 
     await page.getByRole("button", { name: "Limpar filtros" }).click();
     await expect(caixaDeBusca(page)).toHaveValue("");
@@ -481,7 +481,7 @@ test.describe("telas", () => {
     await criarConta(page, contaVazia);
     await irPara(page, "Análises");
     await page.getByLabel("Visão por conta").selectOption({ label: contaVazia });
-    await expect(page.getByText("Ainda não há lançamentos para analisar.")).toBeVisible();
+    await expect(page.getByText("Ainda não há lançamentos para analisar")).toBeVisible();
 
     // No celular o "Voltar ao painel" do cabeçalho fica oculto; volta-se pela barra inferior,
     // e o painel leva de novo às análises pelo atalho do rodapé.

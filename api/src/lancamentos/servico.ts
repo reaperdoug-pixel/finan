@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { and, count, desc, eq, gte, ilike, lte, or, type SQL } from "drizzle-orm";
 import { camposInativacao, camposReativacao } from "../ciclo-de-vida.js";
+import { adicionarMeses } from "../datas.js";
 import type { Db } from "../db/client.js";
 import { categoria, conta, contato, lancamento } from "../db/schema.js";
 import { registrarLog } from "../log.js";
@@ -7,6 +9,7 @@ import { registrarLog } from "../log.js";
 export type TipoLancamento = "receita" | "despesa";
 export type StatusLancamento = "previsto" | "realizado";
 export type Natureza = "fixa" | "variavel";
+export type OrigemLancamento = "manual" | "recorrencia" | "media" | "parcela";
 
 export type CodigoErroLancamento =
   | "nao_encontrado"
@@ -46,11 +49,15 @@ export interface LancamentoPublico {
   tipo: TipoLancamento;
   natureza: Natureza;
   status: StatusLancamento;
-  origem: "manual";
+  origem: OrigemLancamento;
   categoriaId: string;
   contaId: string;
   contatoId: string | null;
   valorPrevistoOriginal: number | null;
+  recorrenciaId: string | null;
+  grupoParcelaId: string | null;
+  numeroParcela: number | null;
+  totalParcelas: number | null;
   ativo: boolean;
 }
 
@@ -69,6 +76,10 @@ function paraPublico(l: typeof lancamento.$inferSelect): LancamentoPublico {
     contaId: l.contaId,
     contatoId: l.contatoId,
     valorPrevistoOriginal: l.valorPrevistoOriginal,
+    recorrenciaId: l.recorrenciaId,
+    grupoParcelaId: l.grupoParcelaId,
+    numeroParcela: l.numeroParcela,
+    totalParcelas: l.totalParcelas,
     ativo: l.ativo,
   };
 }
@@ -281,6 +292,104 @@ export async function criarLancamento(
       },
     });
     return paraPublico(criado);
+  });
+}
+
+export interface ParcelamentoPublico {
+  grupoParcelaId: string;
+  parcelas: number;
+  lancamentos: LancamentoPublico[];
+}
+
+/**
+ * Cria um lançamento parcelado em N previstos ligados pelo mesmo grupo. Cada parcela é
+ * independente para confirmar (virar realizado) e vai mensalmente a partir da data inicial.
+ */
+export async function criarParcelamento(
+  db: Db,
+  ctx: Contexto,
+  dados: NovoLancamento & { parcelas: number },
+): Promise<ParcelamentoPublico> {
+  return db.transaction(async (tx) => {
+    const cat = await exigirFolhaAtiva(tx, ctx.titularId, dados.categoriaId, dados.tipo);
+    await exigirContaAtiva(tx, ctx.titularId, dados.contaId);
+    if (dados.contatoId) await exigirContatoAtivo(tx, ctx.titularId, dados.contatoId);
+
+    const grupoParcelaId = randomUUID();
+    const natureza = dados.natureza ?? cat.natureza;
+    const linhas = Array.from({ length: dados.parcelas }, (_, i) => ({
+      titularId: ctx.titularId,
+      categoriaId: cat.id,
+      contaId: dados.contaId,
+      contatoId: dados.contatoId ?? null,
+      valor: dados.valor,
+      tipo: cat.tipo,
+      natureza,
+      status: "previsto" as const,
+      data: adicionarMeses(dados.data, i),
+      descricao: dados.descricao,
+      observacao: dados.observacao ?? null,
+      origem: "parcela" as const,
+      grupoParcelaId,
+      numeroParcela: i + 1,
+      totalParcelas: dados.parcelas,
+      criadoPor: ctx.usuarioId,
+    }));
+    const criados = await tx.insert(lancamento).values(linhas).returning();
+    if (criados.length !== dados.parcelas) throw new Error("Falha ao criar o parcelamento");
+
+    for (const l of criados) {
+      await registrarLog(tx, {
+        acao: "lancamento.criado",
+        usuarioId: ctx.usuarioId,
+        titularId: ctx.titularId,
+        entidade: "lancamento",
+        entidadeId: l.id,
+        ip: ctx.ip,
+        depois: {
+          valor: l.valor,
+          data: l.data,
+          descricao: l.descricao,
+          tipo: l.tipo,
+          status: l.status,
+          origem: l.origem,
+          categoriaId: l.categoriaId,
+          contaId: l.contaId,
+          grupoParcelaId,
+          numeroParcela: l.numeroParcela,
+          totalParcelas: l.totalParcelas,
+          ...(l.contatoId ? { contatoId: l.contatoId } : {}),
+        },
+      });
+    }
+    await registrarLog(tx, {
+      acao: "parcelamento.criado",
+      usuarioId: ctx.usuarioId,
+      titularId: ctx.titularId,
+      entidade: "parcelamento",
+      entidadeId: grupoParcelaId,
+      ip: ctx.ip,
+      depois: {
+        descricao: dados.descricao,
+        valorParcela: dados.valor,
+        parcelas: dados.parcelas,
+        dataPrimeira: criados[0]?.data ?? dados.data,
+        dataUltima: criados[criados.length - 1]?.data ?? dados.data,
+        categoriaId: cat.id,
+        contaId: dados.contaId,
+        natureza,
+        ...(dados.contatoId ? { contatoId: dados.contatoId } : {}),
+      },
+    });
+
+    return {
+      grupoParcelaId,
+      parcelas: dados.parcelas,
+      lancamentos: criados
+        .slice()
+        .sort((a, b) => (a.numeroParcela ?? 0) - (b.numeroParcela ?? 0))
+        .map(paraPublico),
+    };
   });
 }
 

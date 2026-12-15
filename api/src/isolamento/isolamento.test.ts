@@ -69,11 +69,27 @@ const CATALOGO = [
   "PATCH /contatos/:id",
   "POST /contatos/:id/inativar",
   "POST /contatos/:id/reativar",
+  "GET /orcamentos",
+  "POST /orcamentos",
+  "PATCH /orcamentos/:id",
+  "POST /orcamentos/:id/inativar",
+  "POST /orcamentos/:id/reativar",
   "GET /lancamentos",
   "POST /lancamentos",
+  "POST /lancamentos/parcelado",
   "PATCH /lancamentos/:id",
   "POST /lancamentos/:id/inativar",
   "POST /lancamentos/:id/reativar",
+  "GET /recorrencias",
+  "POST /recorrencias",
+  "PATCH /recorrencias/:id",
+  "POST /recorrencias/:id/inativar",
+  "POST /recorrencias/:id/reativar",
+  "GET /transferencias",
+  "POST /transferencias",
+  "PATCH /transferencias/:id",
+  "POST /transferencias/:id/inativar",
+  "POST /transferencias/:id/reativar",
   "GET /painel",
   "GET /inativos",
   "GET /admin/inativos",
@@ -81,6 +97,9 @@ const CATALOGO = [
   "POST /admin/categorias/:id/reativar",
   "POST /admin/contas/:id/reativar",
   "POST /admin/contatos/:id/reativar",
+  "POST /admin/orcamentos/:id/reativar",
+  "POST /admin/recorrencias/:id/reativar",
+  "POST /admin/transferencias/:id/reativar",
 ] as const;
 
 const PUBLICAS = new Set<string>([
@@ -125,8 +144,15 @@ interface Casa {
   categoriaInativaId: string;
   contaId: string;
   contaInativaId: string;
+  conta2Id: string;
   contatoId: string;
   contatoInativoId: string;
+  orcamentoId: string;
+  orcamentoInativoId: string;
+  recorrenciaId: string;
+  recorrenciaInativaId: string;
+  transferenciaId: string;
+  transferenciaInativaId: string;
   lancamentoId: string;
   lancamentoInativoId: string;
 }
@@ -136,6 +162,7 @@ const TUDO = {
   categorias: { ver: true, cadastrar: true, alterar: true, excluir: true },
   contas: { ver: true, cadastrar: true, alterar: true, excluir: true },
   contatos: { ver: true, cadastrar: true, alterar: true, excluir: true },
+  orcamentos: { ver: true, cadastrar: true, alterar: true, excluir: true },
   log: { ver: true },
 };
 
@@ -162,6 +189,55 @@ async function novoContato(titularId: string, ativo: boolean): Promise<string> {
     `INSERT INTO contato (titular_id, nome, tipo, papel, ativo, inativado_em)
      VALUES ($1, $2, 'pj', 'fornecedor', $3, CASE WHEN $3 THEN NULL ELSE now() END) RETURNING id`,
     [titularId, `Contato ${randomUUID()}`, ativo],
+  );
+  return r.rows[0].id as string;
+}
+
+async function novoOrcamento(
+  titularId: string,
+  categoriaId: string,
+  ativo: boolean,
+): Promise<string> {
+  const r = await env.owner.query(
+    `INSERT INTO orcamento
+       (titular_id, categoria_id, valor_padrao, ativo, inativado_em)
+     VALUES ($1, $2, 10000, $3, CASE WHEN $3 THEN NULL ELSE now() END)
+     RETURNING id`,
+    [titularId, categoriaId, ativo],
+  );
+  return r.rows[0].id as string;
+}
+
+async function novaRecorrencia(
+  titularId: string,
+  categoriaId: string,
+  contaId: string,
+  ativa: boolean,
+): Promise<string> {
+  const r = await env.owner.query(
+    `INSERT INTO recorrencia
+       (titular_id, categoria_id, conta_id, valor, descricao, natureza, frequencia, inicio, ativo, inativado_em)
+     VALUES ($1, $2, $3, 100, 'rec iso', 'variavel', 'mensal', '2026-11-13', $4,
+             CASE WHEN $4 THEN NULL ELSE now() END)
+     RETURNING id`,
+    [titularId, categoriaId, contaId, ativa],
+  );
+  return r.rows[0].id as string;
+}
+
+async function novaTransferencia(
+  titularId: string,
+  contaOrigemId: string,
+  contaDestinoId: string,
+  ativa: boolean,
+): Promise<string> {
+  const r = await env.owner.query(
+    `INSERT INTO transferencia
+       (titular_id, conta_origem_id, conta_destino_id, valor, data, descricao, ativo, inativado_em)
+     VALUES ($1, $2, $3, 100, '2026-11-13', 'transf iso', $4,
+             CASE WHEN $4 THEN NULL ELSE now() END)
+     RETURNING id`,
+    [titularId, contaOrigemId, contaDestinoId, ativa],
   );
   return r.rows[0].id as string;
 }
@@ -201,8 +277,34 @@ async function montarCasa(): Promise<Casa> {
   const categoriaInativaId = await novaCategoria(titular.titularId, false);
   const contaId = await novaConta(titular.titularId, true);
   const contaInativaId = await novaConta(titular.titularId, false);
+  const conta2Id = await novaConta(titular.titularId, true);
   const contatoId = await novoContato(titular.titularId, true);
   const contatoInativoId = await novoContato(titular.titularId, false);
+  const orcamentoId = await novoOrcamento(titular.titularId, categoriaId, true);
+  const orcamentoInativoId = await novoOrcamento(
+    titular.titularId,
+    await novaCategoria(titular.titularId, true),
+    false,
+  );
+  const recorrenciaId = await novaRecorrencia(titular.titularId, categoriaId, contaId, true);
+  const recorrenciaInativaId = await novaRecorrencia(
+    titular.titularId,
+    categoriaId,
+    contaId,
+    false,
+  );
+  const transferenciaId = await novaTransferencia(
+    titular.titularId,
+    contaId,
+    conta2Id,
+    true,
+  );
+  const transferenciaInativaId = await novaTransferencia(
+    titular.titularId,
+    contaId,
+    conta2Id,
+    false,
+  );
   const lancamentoId = await novoLancamento(titular.titularId, categoriaId, contaId, true);
   const lancamentoInativoId = await novoLancamento(titular.titularId, categoriaId, contaId, false);
   return {
@@ -213,8 +315,15 @@ async function montarCasa(): Promise<Casa> {
     categoriaInativaId,
     contaId,
     contaInativaId,
+    conta2Id,
     contatoId,
     contatoInativoId,
+    orcamentoId,
+    orcamentoInativoId,
+    recorrenciaId,
+    recorrenciaInativaId,
+    transferenciaId,
+    transferenciaInativaId,
     lancamentoId,
     lancamentoInativoId,
   };
@@ -230,8 +339,15 @@ function idsDaCasa(c: Casa): string[] {
     c.categoriaInativaId,
     c.contaId,
     c.contaInativaId,
+    c.conta2Id,
     c.contatoId,
     c.contatoInativoId,
+    c.orcamentoId,
+    c.orcamentoInativoId,
+    c.recorrenciaId,
+    c.recorrenciaInativaId,
+    c.transferenciaId,
+    c.transferenciaInativaId,
     c.lancamentoId,
     c.lancamentoInativoId,
   ];
@@ -495,6 +611,161 @@ const casos: Caso[] = [
     intacto: async (a) => expect(await ativo("contato", a.contatoInativoId)).toBe(false),
   },
   {
+    nome: "PATCH orçamento de A",
+    metodo: "PATCH",
+    url: (a) => `/orcamentos/${a.orcamentoId}`,
+    corpo: () => ({ valorPadrao: 99999 }),
+    espera: 404,
+    intacto: async (a) => {
+      const r = await env.owner.query(`SELECT valor_padrao FROM orcamento WHERE id = $1`, [
+        a.orcamentoId,
+      ]);
+      expect(r.rows[0]?.valor_padrao).toBe(10000);
+    },
+  },
+  {
+    nome: "POST inativar orçamento de A",
+    metodo: "POST",
+    url: (a) => `/orcamentos/${a.orcamentoId}/inativar`,
+    corpo: () => ({ senha: SENHA }),
+    espera: 404,
+    intacto: async (a) => expect(await ativo("orcamento", a.orcamentoId)).toBe(true),
+  },
+  {
+    nome: "POST reativar orçamento de A",
+    metodo: "POST",
+    url: (a) => `/orcamentos/${a.orcamentoInativoId}/reativar`,
+    corpo: () => ({ senha: SENHA }),
+    espera: 404,
+    intacto: async (a) => expect(await ativo("orcamento", a.orcamentoInativoId)).toBe(false),
+  },
+  {
+    nome: "POST admin reativar orçamento de A",
+    metodo: "POST",
+    url: (a) => `/admin/orcamentos/${a.orcamentoInativoId}/reativar`,
+    corpo: () => ({ senha: SENHA }),
+    espera: 403,
+    adminRota: true,
+    intacto: async (a) => expect(await ativo("orcamento", a.orcamentoInativoId)).toBe(false),
+  },
+  {
+    nome: "PATCH recorrência de A",
+    metodo: "PATCH",
+    url: (a) => `/recorrencias/${a.recorrenciaId}`,
+    corpo: () => ({ valor: 1 }),
+    espera: 404,
+    intacto: async (a) => {
+      const r = await env.owner.query(`SELECT valor FROM recorrencia WHERE id = $1`, [
+        a.recorrenciaId,
+      ]);
+      expect(r.rows[0]?.valor).toBe(100);
+    },
+  },
+  {
+    nome: "POST inativar recorrência de A",
+    metodo: "POST",
+    url: (a) => `/recorrencias/${a.recorrenciaId}/inativar`,
+    corpo: () => ({ senha: SENHA }),
+    espera: 404,
+    intacto: async (a) => expect(await ativo("recorrencia", a.recorrenciaId)).toBe(true),
+  },
+  {
+    nome: "POST reativar recorrência de A",
+    metodo: "POST",
+    url: (a) => `/recorrencias/${a.recorrenciaInativaId}/reativar`,
+    corpo: () => ({ senha: SENHA }),
+    espera: 404,
+    intacto: async (a) => expect(await ativo("recorrencia", a.recorrenciaInativaId)).toBe(false),
+  },
+  {
+    nome: "POST admin reativar recorrência de A",
+    metodo: "POST",
+    url: (a) => `/admin/recorrencias/${a.recorrenciaInativaId}/reativar`,
+    corpo: () => ({ senha: SENHA }),
+    espera: 403,
+    adminRota: true,
+    intacto: async (a) => expect(await ativo("recorrencia", a.recorrenciaInativaId)).toBe(false),
+  },
+  {
+    nome: "POST /recorrencias com categoria/conta de A",
+    metodo: "POST",
+    url: () => "/recorrencias",
+    corpo: (a) => ({
+      categoriaId: a.categoriaId,
+      contaId: a.contaId,
+      valor: 100,
+      descricao: "invadida",
+      frequencia: "mensal",
+      inicio: "2026-11-13",
+    }),
+    espera: 404,
+  },
+  {
+    nome: "PATCH transferência de A",
+    metodo: "PATCH",
+    url: (a) => `/transferencias/${a.transferenciaId}`,
+    corpo: () => ({ descricao: "Invadida" }),
+    espera: 404,
+    intacto: async (a) => {
+      const r = await env.owner.query(`SELECT descricao FROM transferencia WHERE id = $1`, [
+        a.transferenciaId,
+      ]);
+      expect(r.rows[0]?.descricao).toBe("transf iso");
+    },
+  },
+  {
+    nome: "POST inativar transferência de A",
+    metodo: "POST",
+    url: (a) => `/transferencias/${a.transferenciaId}/inativar`,
+    corpo: () => ({ senha: SENHA }),
+    espera: 404,
+    intacto: async (a) => expect(await ativo("transferencia", a.transferenciaId)).toBe(true),
+  },
+  {
+    nome: "POST reativar transferência de A",
+    metodo: "POST",
+    url: (a) => `/transferencias/${a.transferenciaInativaId}/reativar`,
+    corpo: () => ({ senha: SENHA }),
+    espera: 404,
+    intacto: async (a) => expect(await ativo("transferencia", a.transferenciaInativaId)).toBe(false),
+  },
+  {
+    nome: "POST admin reativar transferência de A",
+    metodo: "POST",
+    url: (a) => `/admin/transferencias/${a.transferenciaInativaId}/reativar`,
+    corpo: () => ({ senha: SENHA }),
+    espera: 403,
+    adminRota: true,
+    intacto: async (a) => expect(await ativo("transferencia", a.transferenciaInativaId)).toBe(false),
+  },
+  {
+    nome: "POST /transferencias com contas de A",
+    metodo: "POST",
+    url: () => "/transferencias",
+    corpo: (a) => ({
+      contaOrigemId: a.contaId,
+      contaDestinoId: a.conta2Id,
+      valor: 100,
+      data: "2026-11-13",
+      descricao: "invadida",
+    }),
+    espera: 404,
+  },
+  {
+    nome: "POST /lancamentos/parcelado com categoria/conta de A",
+    metodo: "POST",
+    url: () => "/lancamentos/parcelado",
+    corpo: (a) => ({
+      categoriaId: a.categoriaId,
+      contaId: a.contaId,
+      valor: 100,
+      data: "2026-11-13",
+      descricao: "invadido",
+      parcelas: 2,
+    }),
+    espera: 404,
+  },
+  {
     nome: "PATCH lançamento de A",
     metodo: "PATCH",
     url: (a) => `/lancamentos/${a.lancamentoId}`,
@@ -629,6 +900,9 @@ describe("isolamento entre titulares", () => {
       "/categorias?incluirInativas=true",
       "/contas?incluirInativas=true",
       "/contatos?incluirInativos=true",
+      "/orcamentos",
+      "/recorrencias",
+      "/transferencias",
       "/lancamentos?incluirInativos=true&limite=100",
       `/lancamentos?categoriaId=${a.categoriaId}&limite=100`,
       `/lancamentos?contaId=${a.contaId}&limite=100`,
@@ -679,6 +953,25 @@ describe("isolamento entre titulares", () => {
     }
     const depois = (
       await env.owner.query(`SELECT count(*)::int AS n FROM lancamento WHERE titular_id = $1`, [
+        a.titular.titularId,
+      ])
+    ).rows[0].n as number;
+    expect(depois).toBe(antes);
+  });
+
+  it("criar orçamento com categoria de A é 404 e nada nasce", async () => {
+    const antes = (
+      await env.owner.query(`SELECT count(*)::int AS n FROM orcamento WHERE titular_id = $1`, [
+        a.titular.titularId,
+      ])
+    ).rows[0].n as number;
+    const res = await chamar(env, b.titular, "POST", "/orcamentos", {
+      categoriaId: a.categoriaId,
+      valorPadrao: 10000,
+    });
+    expect(res.statusCode).toBe(404);
+    const depois = (
+      await env.owner.query(`SELECT count(*)::int AS n FROM orcamento WHERE titular_id = $1`, [
         a.titular.titularId,
       ])
     ).rows[0].n as number;

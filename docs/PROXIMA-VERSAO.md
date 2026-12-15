@@ -2,6 +2,8 @@
 
 Ideias combinadas com o dono do produto que ficam fora da versão atual. Nada daqui está implementado; cada item vira decisão em `DECISOES.md` e tarefa de plano quando for começar.
 
+> As sugestões da revisão de 15/12/2026 saíram desta lista e foram implementadas: orçamento mensal (decisão 54), recorrência/parcelamento (decisão 55) e transferências/fatura do cartão (decisão 56).
+
 ## Titular gerencia os próprios convites, se o admin liberar
 
 Pedido em 10/12/2026. Hoje o painel de convites, a redefinição de senha e os dados de uso ficam só com o admin, na tela **Titulares**.
