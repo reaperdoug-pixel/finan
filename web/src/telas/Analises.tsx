@@ -1,350 +1,410 @@
-import { formatBRL } from "@finan/shared";
 import { Link } from "react-router-dom";
-import { ControlesVisao, useDadosPainel } from "../componentes/ControlesPainel";
-import { EstadoVazio } from "../componentes/Estados";
-import {
-  Delta,
-  GraficoCategorias,
-  GraficoMovimentoContas,
-  GraficoRoscaNatureza,
-  GraficoSerieMensal,
-} from "../componentes/Graficos";
+import { useAcoes } from "../acoes";
+import { Erro, EsqueletoLista, EstadoVazio } from "../componentes/Estados";
+import { Icone } from "../componentes/Icones";
+import { VisaoPorConta } from "../componentes/Regua";
+import { useApi, useMesesDaRegua } from "../dados";
+import { deslocarMes, formatarMes, hojeSP, mesCurto, valorCurto } from "../formato";
+import { colunaDoMes, fimDaJanela, nomeDoMes, tetoDosMeses } from "../mes";
 import { mesPorExtenso } from "../painel-alertas";
 import {
+  baseDeComparacao,
   calcularFolego,
-  destaqueDeCategorias,
   diasDoFolegoExibidos,
   ESCALA_FOLEGO_DIAS,
-  estadoDoResultado,
-  fracaoDoArco,
+  maiorSubida,
   statusDoFolego,
-  type EstadoResultado,
-  type StatusFolego,
+  type Comparacao,
 } from "../painel-insights";
-import { mascararValor, usePrivacidade } from "../privacidade";
-import type { Painel as DadosPainel } from "../tipos";
+import { useDinheiro, usePrivacidade } from "../privacidade";
+import type { GastoPorCategoria, MovimentoDaConta, Painel } from "../tipos";
+
+const pct = (parte: number, todo: number) => (todo > 0 ? Math.max(0, Math.min(100, (parte / todo) * 100)) : 0);
+const largura = (v: number) => ({ width: `${v.toFixed(2)}%` });
 
 export function Analises() {
-  const { mes, setMes, contaId, setContaId, dados, erro } = useDadosPainel();
-
+  const { mes, contaId } = useAcoes();
+  const { dados: p, erro } = useApi<Painel>(`/painel?mes=${mes}${contaId ? `&contaId=${contaId}` : ""}`);
   return (
-    <>
-      <div className="pagina-cab">
-        <div>
-          <h1>Análises</h1>
-          <p className="cab-subtitulo">
-            Evolução mensal, previsto × realizado, categorias e fôlego do saldo
-          </p>
-        </div>
-        <Link to="/painel" className="btn-sec cab-novo">
-          Voltar ao painel
-        </Link>
+    <div className="pg">
+      <div className="cab">
+        {p ? <Titulo p={p} /> : <h1>Análises</h1>}
+        <VisaoPorConta contas={p?.contas?.itens ?? []} />
       </div>
-
-      <ControlesVisao
-        mes={mes}
-        aoMudarMes={setMes}
-        contaId={contaId}
-        aoMudarConta={setContaId}
-        contas={dados?.contas?.itens}
-      />
-
-      {erro ? <p className="erro" role="alert">{erro}</p> : null}
-      {!dados && !erro ? <SkeletonAnalises /> : null}
-      {dados ? <ConteudoAnalises p={dados} /> : null}
-    </>
-  );
-}
-
-function SkeletonAnalises() {
-  return (
-    <div className="pn" aria-busy="true" aria-label="Carregando análises">
-      <div className="pn-card pn-skel pn-skel-hero" />
-      <div className="pn-card pn-skel pn-skel-tall" />
-      <div className="pn-card pn-skel pn-skel-tall" />
+      <Erro>{erro}</Erro>
+      {p ? <Conteudo p={p} /> : erro ? null : <EsqueletoLista linhas={6} rotulo="Carregando análises" />}
     </div>
   );
 }
 
-function ConteudoAnalises({ p }: { p: DadosPainel }) {
+/** A conclusão do mês em uma frase: quanto a mais ou a menos saiu, e por causa de quê. */
+function Titulo({ p }: { p: Painel }) {
+  const rs = useDinheiro();
+  const { oculto } = usePrivacidade();
+  const atual = p.hoje.slice(0, 7);
+  const base = baseDeComparacao(p);
+  const nome = nomeDoMes(p.mes, atual);
+  const anterior = mesPorExtenso(p.mesAnterior);
+  const dif = p.atual.despesas - (base?.despesas ?? 0);
+  const subiu = maiorSubida(p, base);
+
+  let titulo: string;
+  if (p.mes > atual) {
+    titulo = `Para ${nome}, ${rs(p.previstosDoMes.despesas)} em gastos previstos`;
+  } else if (!base || oculto) {
+    // Com valores ocultos, "a mais" ou "a menos" também seria informação.
+    titulo = `Você gastou ${rs(p.atual.despesas)} em ${nome}`;
+  } else {
+    const inicio = base.ate ? `Até o dia ${Number(p.hoje.slice(8))}, você gastou` : `Em ${nome}, você gastou`;
+    const periodo = base.ate ? `no mesmo período de ${anterior}` : `em ${anterior}`;
+    titulo =
+      dif === 0
+        ? `${inicio} o mesmo que ${periodo}`
+        : `${inicio} ${rs(Math.abs(dif))} a ${dif > 0 ? "mais" : "menos"} que ${periodo}`;
+  }
+
+  return (
+    <div className="titulo-analise">
+      <p className="so-leitor">Análises</p>
+      <h1>{titulo}</h1>
+      {base && !oculto && p.despesasPorCategoria ? (
+        <p className="frase">
+          {subiu
+            ? `${subiu.nome} foi o que mais subiu: ${rs(subiu.valor)} a mais.`
+            : "Nenhuma categoria subiu de forma relevante."}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function Conteudo({ p }: { p: Painel }) {
+  const base = baseDeComparacao(p);
   const vazio =
     p.serie.every((m) => m.receitas === 0 && m.despesas === 0) &&
     p.previstosDoMes.quantidade === 0 &&
     p.atrasados.quantidade === 0;
-  if (vazio) {
-    return (
-      <EstadoVazio
-        titulo="Ainda não há lançamentos para analisar"
-        descricao="Registre o primeiro lançamento para ver a evolução do mês."
-        acao={
-          <Link to="/lancamentos" className="btn-sec">
-            Registre o primeiro
-          </Link>
-        }
-      />
-    );
-  }
-  const qsConta = p.contaId ? `&contaId=${p.contaId}` : "";
+  const qs = `mes=${p.mes}${p.contaId ? `&contaId=${p.contaId}` : ""}`;
+  const folego = p.mes === p.hoje.slice(0, 7) ? calcularFolego(p) : null;
   return (
-    <div className="pn pn-analises">
-      <ResultadoEFolego p={p} />
-      <GraficoSerieMensal p={p} />
-      <PrevistoRealizado p={p} />
-      {p.despesasPorCategoria ? (
-        <GraficoCategorias
-          mes={p.mes}
-          mesAnterior={p.mesAnterior}
-          titulo="Para onde foi o dinheiro"
-          itens={p.despesasPorCategoria}
-          tipo="despesa"
-          destaque={destaqueDeCategorias(p)}
-          acaoCabecalho={
-            <Link to={`/lancamentos?mes=${p.mes}&tipo=despesa${qsConta}`} className="pn-link">
-              Ver lançamentos
-            </Link>
-          }
-        />
-      ) : null}
-      <div className="pn-col">
-        <GraficoRoscaNatureza p={p} />
-        {p.receitasPorCategoria ? (
-          <GraficoCategorias
-            mes={p.mes}
-            mesAnterior={p.mesAnterior}
-            titulo="De onde veio o dinheiro"
-            itens={p.receitasPorCategoria}
-            tipo="receita"
-            destaque={null}
-            acaoCabecalho={
-              <Link to={`/lancamentos?mes=${p.mes}&tipo=receita${qsConta}`} className="pn-link">
-                Ver lançamentos
-              </Link>
-            }
-          />
-        ) : null}
+    <>
+      <div className="duas">
+        <MesAMes mes={p.mes} contaId={p.contaId ?? ""} />
+        {folego ? <Folego {...folego} mes={p.mes} /> : null}
       </div>
-      {!p.contaId && p.movimentoPorConta ? <GraficoMovimentoContas p={p} /> : null}
-    </div>
+      {vazio ? (
+        <EstadoVazio
+          titulo="Ainda não há o que analisar"
+          descricao="Com os primeiros lançamentos, aparece aqui para onde o dinheiro vai."
+        />
+      ) : (
+        <>
+          <div className="duas">
+            {p.despesasPorCategoria ? (
+              <PorCategoria
+                titulo="Para onde foi"
+                itens={p.despesasPorCategoria}
+                base={base}
+                nomeDaBase={`${base?.ate ? `até o dia ${Number(base.ate.slice(8))} de ` : ""}${mesPorExtenso(p.mesAnterior)}`}
+                qs={`${qs}&tipo=despesa`}
+              />
+            ) : null}
+            <div className="pilha">
+              <FixoOuVariavel p={p} />
+              <AconteceuEPrevisto p={p} />
+            </div>
+          </div>
+          <div className="duas">
+            {p.receitasPorCategoria ? (
+              <PorCategoria
+                titulo="De onde veio"
+                itens={p.receitasPorCategoria}
+                base={null}
+                nomeDaBase=""
+                qs={`${qs}&tipo=receita`}
+              />
+            ) : null}
+            {!p.contaId && p.movimentoPorConta ? <PorConta itens={p.movimentoPorConta} qs={qs} /> : null}
+          </div>
+        </>
+      )}
+    </>
   );
 }
 
-function ResultadoEFolego({ p }: { p: DadosPainel }) {
+function MesAMes({ mes, contaId }: { mes: string; contaId: string }) {
+  const { setMes } = useAcoes();
   const { oculto } = usePrivacidade();
-  const resultado = p.atual.receitas - p.atual.despesas;
-  const anterior = p.anterior.receitas - p.anterior.despesas;
-  const dif = resultado - anterior;
-  const soma = p.atual.receitas + p.atual.despesas;
-  const pctReceita = soma === 0 ? 0 : (p.atual.receitas / soma) * 100;
-  const aPagar = p.previstosDoMes.despesas - p.previstosDoMes.receitas;
-  const folego = calcularFolego(p);
-  // Com valores ocultos, o sinal do resultado também é dado sensível: selo e fio ficam neutros.
-  const estado = oculto ? "equilibrio" : estadoDoResultado(resultado);
-  const selo = oculto ? SELO_OCULTO : SELO_RESULTADO[estado];
-
+  const rs = useDinheiro();
+  const meses = useMesesDaRegua(fimDaJanela(mes, hojeSP().slice(0, 7)), contaId, true);
+  const teto = tetoDosMeses(meses);
   return (
-    <section
-      className={`pn-card pn-hero pn-hero-analises ${estado}`}
-      aria-labelledby="pn-resultado-t"
-    >
-      <div className="pn-hero-res">
-        <div className="pn-res-cab">
-          <h2 id="pn-resultado-t">Resultado de {mesPorExtenso(p.mes)}</h2>
-          <span className={`pn-delta ${selo.classe}`}>{selo.texto}</span>
+    <section aria-labelledby="mes-a-mes">
+      <div className="tit">
+        <h2 id="mes-a-mes">O que entrou, mês a mês</h2>
+        <div className="regua" role="group" aria-label="Trocar de mês">
+          <button
+            type="button"
+            className="passo"
+            aria-label="Mês anterior"
+            onClick={() => setMes(deslocarMes(mes, -1))}
+          >
+            <span className="vira">
+              <Icone nome="seta-dir" />
+            </span>
+          </button>
+          <button type="button" className="passo" aria-label="Próximo mês" onClick={() => setMes(deslocarMes(mes, 1))}>
+            <Icone nome="seta-dir" />
+          </button>
         </div>
-        <p className={`pn-grande ${selo.cor}`}>
-          {resultado < 0 && !oculto ? "−" : ""}
-          {mascararValor(formatBRL(Math.abs(resultado)), oculto)}
-        </p>
-        <p className="pn-comparativo">
-          {dif === 0
-            ? `Igual a ${mesPorExtenso(p.mesAnterior)}`
-            : `${mascararValor(formatBRL(Math.abs(dif)), oculto)} ${dif > 0 ? "acima" : "abaixo"} de ${mesPorExtenso(p.mesAnterior)}`}
-        </p>
-        {soma > 0 ? (
-          <div className="resumo-barra" aria-hidden="true">
-            <i className="r" style={{ width: `${pctReceita}%` }} />
-            <i className="d" style={{ width: `${100 - pctReceita}%` }} />
-          </div>
-        ) : null}
-        <dl className="pn-trio">
-          <div>
-            <dt>Receitas</dt>
-            <dd className="receita">{mascararValor(formatBRL(p.atual.receitas), oculto)}</dd>
-            <Delta atual={p.atual.receitas} anterior={p.anterior.receitas} subirEhBom />
-          </div>
-          <div>
-            <dt>Despesas</dt>
-            <dd className="despesa">{mascararValor(formatBRL(p.atual.despesas), oculto)}</dd>
-            <Delta atual={p.atual.despesas} anterior={p.anterior.despesas} subirEhBom={false} />
-          </div>
-          {p.previstosDoMes.quantidade > 0 ? (
-            <div>
-              <dt>{aPagar > 0 ? "Ainda a pagar" : "Ainda a receber"}</dt>
-              <dd>{mascararValor(formatBRL(Math.abs(aPagar)), oculto)}</dd>
-              <span className="pn-delta neutro">
-                {p.previstosDoMes.quantidade}{" "}
-                {p.previstosDoMes.quantidade === 1 ? "previsto" : "previstos"}
-              </span>
-            </div>
-          ) : null}
-        </dl>
       </div>
-      {folego ? (
-        <MedidorFolego
-          dias={folego.dias}
-          ritmoDiario={folego.ritmoDiario}
-          resultado={resultado}
-          oculto={oculto}
-        />
-      ) : null}
-      {/* Assinatura para prints recortados sem a barra lateral (decisão 49): só a palavra, sem endereço. */}
-      <p className="pn-assinatura" aria-hidden="true">
-        FINAN
+      <div className="leg mini t2 leg-cols">
+        <span>
+          <i className="c-s" aria-hidden="true" />
+          Sobrou
+        </span>
+        <span>
+          <i className="c-d" aria-hidden="true" />
+          Saiu
+        </span>
+        <span>
+          <i className="c-f" aria-hidden="true" />
+          Faltou
+        </span>
+      </div>
+      <div className="cols">
+        {meses.map((m) => {
+          const c = colunaDoMes(m, teto, 200);
+          const rotulo = `${formatarMes(m.mes)}: ${c.sobra < 0 ? "falta" : "sobra"} ${rs(Math.abs(c.sobra))}`;
+          return (
+            <button
+              key={m.mes}
+              type="button"
+              className={m.mes === mes ? "on" : undefined}
+              aria-pressed={m.mes === mes}
+              aria-label={oculto ? formatarMes(m.mes) : rotulo}
+              title={oculto ? undefined : rotulo}
+              onClick={() => setMes(m.mes)}
+            >
+              <span className="v">{oculto ? "••••" : valorCurto(c.sobra)}</span>
+              <span className="pil" aria-hidden="true">
+                {c.falta ? <span className="c-f" style={{ height: c.falta }} /> : null}
+                {c.sobrou ? <span className="c-s" style={{ height: c.sobrou }} /> : null}
+                {c.saiu ? <span className="c-d" style={{ height: c.saiu }} /> : null}
+              </span>
+              {mesCurto(m.mes)}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+const STATUS = {
+  critico: { texto: "Crítico", cls: "r", medida: "e" },
+  atencao: { texto: "Atenção", cls: "a", medida: "r" },
+  saudavel: { texto: "Saudável", cls: "v", medida: "s" },
+} as const;
+
+function Folego({ dias, ritmoDiario, mes }: { dias: number; ritmoDiario: number; mes: string }) {
+  const rs = useDinheiro();
+  const s = STATUS[statusDoFolego(dias)];
+  return (
+    <section aria-labelledby="folego">
+      <div className="tit">
+        <h2 id="folego">Fôlego do saldo</h2>
+        <span className={`tag ${s.cls}`}>{s.texto}</span>
+      </div>
+      <p className="folego-n">
+        {diasDoFolegoExibidos(dias)} <span>{dias === 1 ? "dia" : "dias"}</span>
+      </p>
+      <p className="t2 folego-t">
+        É quanto o dinheiro em conta dura gastando {rs(ritmoDiario)} por dia, a média de {mesPorExtenso(mes)}.
+      </p>
+      <div aria-hidden="true">
+        <div className="med">
+          <i className={s.medida} style={largura(pct(dias, ESCALA_FOLEGO_DIAS))} />
+        </div>
+        <div className="escala mini t2">
+          <span>0</span>
+          <span>30</span>
+          <span>60</span>
+          <span>{ESCALA_FOLEGO_DIAS} dias</span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function PorCategoria({
+  titulo,
+  itens,
+  base,
+  nomeDaBase,
+  qs,
+}: {
+  titulo: string;
+  itens: GastoPorCategoria[];
+  base: Comparacao | null;
+  nomeDaBase: string;
+  qs: string;
+}) {
+  const rs = useDinheiro();
+  const { oculto } = usePrivacidade();
+  const id = titulo.replaceAll(" ", "-").toLowerCase();
+  const antes = base?.porCategoria ?? null;
+  const visiveis = itens.filter((c) => c.valor > 0 || (antes?.get(c.id) ?? 0) > 0);
+  const maximo = Math.max(1, ...visiveis.map((c) => Math.max(c.valor, antes?.get(c.id) ?? 0)));
+  return (
+    <section aria-labelledby={id}>
+      <div className="tit">
+        <h2 id={id}>{titulo}</h2>
+        {antes ? (
+          <span className="mini t2 leg-marco">
+            <i className="c-hoje" aria-hidden="true" />
+            {nomeDaBase}
+          </span>
+        ) : null}
+      </div>
+      {visiveis.length === 0 ? (
+        <EstadoVazio titulo="Nada aconteceu ainda neste mês" />
+      ) : (
+        <ul>
+          {visiveis.map((c) => {
+            const antesDela = antes?.get(c.id) ?? 0;
+            const dif = c.valor - antesDela;
+            return (
+              <li key={c.id} className="rank">
+                <Link to={`/lancamentos?${qs}&categoriaId=${c.id}`} className="lk">
+                  {c.nome}
+                </Link>
+                <b>{rs(c.valor)}</b>
+                <div className="medw" aria-hidden="true">
+                  <div className="med">
+                    <i className="r" style={largura(pct(c.valor, maximo))} />
+                  </div>
+                  {antes ? <span className="marco" style={{ left: `${pct(antesDela, maximo).toFixed(2)}%` }} /> : null}
+                </div>
+                {antes && !oculto ? (
+                  <span className="mini t2">
+                    {Math.abs(dif) < 100 ? "Praticamente igual" : `${rs(Math.abs(dif))} a ${dif > 0 ? "mais" : "menos"}`}
+                  </span>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function FixoOuVariavel({ p }: { p: Painel }) {
+  const rs = useDinheiro();
+  const { fixa, variavel } = p.despesasPorNatureza;
+  const total = fixa + variavel;
+  if (total === 0) return null;
+  const parteFixa = Math.round(pct(fixa, total));
+  const partes = [
+    { nome: "Fixo", valor: fixa, parte: parteFixa, cls: "f" },
+    { nome: "Variável", valor: variavel, parte: 100 - parteFixa, cls: "w" },
+  ].filter((x) => x.valor > 0);
+  return (
+    <section aria-labelledby="fixo-variavel">
+      <div className="tit">
+        <h2 id="fixo-variavel">Fixo ou variável</h2>
+      </div>
+      <div className="part" aria-hidden="true">
+        {partes.map((x) => (
+          <div key={x.cls} className={x.cls} style={largura(pct(x.valor, total))}>
+            {x.parte >= 18 ? (
+              <>
+                {x.nome}
+                <b>{x.parte}%</b>
+              </>
+            ) : null}
+          </div>
+        ))}
+      </div>
+      <p className="meta part-t">
+        {rs(fixa)} em gastos fixos ({parteFixa}%) e {rs(variavel)} em variáveis ({100 - parteFixa}%).
       </p>
     </section>
   );
 }
 
-const SELO_RESULTADO: Record<EstadoResultado, { texto: string; classe: string; cor: string }> = {
-  superavit: { texto: "Superávit no mês", classe: "bom", cor: "receita" },
-  deficit: { texto: "Déficit no mês", classe: "ruim", cor: "despesa" },
-  equilibrio: { texto: "Equilíbrio no mês", classe: "neutro", cor: "" },
-};
-
-const SELO_OCULTO = { texto: "Resultado do mês", classe: "neutro", cor: "" };
-
-const STATUS_FOLEGO: Record<StatusFolego, { texto: string; classe: string }> = {
-  critico: { texto: "Crítico", classe: "ruim" },
-  atencao: { texto: "Atenção", classe: "aviso" },
-  saudavel: { texto: "Saudável", classe: "bom" },
-};
-
-/* Semicírculo de raio 50 (viewBox 120×66); o progresso usa pathLength=100. */
-const ARCO_D = "M 10 60 A 50 50 0 0 1 110 60";
-
-function MedidorFolego({
-  dias,
-  ritmoDiario,
-  resultado,
-  oculto,
-}: {
-  dias: number;
-  ritmoDiario: number;
-  resultado: number;
-  oculto: boolean;
-}) {
-  const status = STATUS_FOLEGO[statusDoFolego(dias)];
-  const preenchido = Math.round(fracaoDoArco(dias) * 100);
+function AconteceuEPrevisto({ p }: { p: Painel }) {
+  const rs = useDinheiro();
+  const linhas = [
+    { nome: "Entradas", feito: p.atual.receitas, previsto: p.previstosDoMes.receitas },
+    { nome: "Saídas", feito: p.atual.despesas, previsto: p.previstosDoMes.despesas },
+  ];
+  const maximo = Math.max(1, ...linhas.map((l) => l.feito + l.previsto));
   return (
-    <div className="pn-folego">
-      <div className="pn-folego-cab">
-        <h3>Fôlego do saldo</h3>
-        <span className={`pn-delta ${status.classe}`}>
-          <span className="so-leitor">Situação: </span>
-          {status.texto}
-        </span>
+    <section aria-labelledby="feito-previsto">
+      <div className="tit">
+        <h2 id="feito-previsto">Já aconteceu e previsto</h2>
       </div>
-      <div className="pn-arco">
-        <svg viewBox="0 0 120 66" aria-hidden="true" focusable="false">
-          {/* Calha rebaixada: borda clara de 12 px por baixo e trilho escuro de 10 px por cima. */}
-          <path className="calha" d={ARCO_D} />
-          <path className="trilho" d={ARCO_D} />
-          {preenchido > 0 ? (
-            <path
-              className={`progresso ${status.classe}`}
-              d={ARCO_D}
-              pathLength={100}
-              strokeDasharray={`${preenchido} 100`}
-            />
-          ) : null}
-        </svg>
-        <p className="pn-arco-valor">
-          <strong>{diasDoFolegoExibidos(dias)}</strong>
-          <span>{dias === 1 ? "dia" : "dias"}</span>
-        </p>
-      </div>
-      <p className="pn-arco-legenda">escala de {ESCALA_FOLEGO_DIAS} dias</p>
-      <p className="pn-folego-insight">
-        Gasto médio: {mascararValor(formatBRL(ritmoDiario), oculto)}/dia
-        {/* Com valores ocultos o complemento revelaria o sinal do resultado: omitido. */}
-        {oculto ? null : resultado < 0 ? (
-          <span className="pn-folego-compl">
-            {" "}
-            · Faltam {mascararValor(formatBRL(-resultado), oculto)} para zerar o mês
-          </span>
-        ) : resultado > 0 ? (
-          <span className="pn-folego-compl">
-            {" "}
-            · Sobra de {mascararValor(formatBRL(resultado), oculto)} no mês
-          </span>
-        ) : null}
-      </p>
-    </div>
+      <ul>
+        {linhas.map((l) => (
+          <li key={l.nome} className="rank">
+            <b>{l.nome}</b>
+            <b>{rs(l.feito + l.previsto)}</b>
+            <div className="medw" aria-hidden="true">
+              <div className="med">
+                <i className="r" style={largura(pct(l.feito, maximo))} />
+                <i className="hachura" style={largura(pct(l.previsto, maximo))} />
+              </div>
+            </div>
+            <span className="mini t2">
+              {l.previsto > 0
+                ? `${rs(l.feito)} já aconteceu, ${rs(l.previsto)} previsto`
+                : l.feito > 0
+                  ? "Tudo já aconteceu"
+                  : "Nada neste mês"}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
-function PrevistoRealizado({ p }: { p: DadosPainel }) {
-  const { oculto } = usePrivacidade();
-  const linhas = [
-    {
-      id: "d",
-      rotulo: "Despesas",
-      realizado: p.atual.despesas,
-      previsto: p.previstosDoMes.despesas,
-    },
-    {
-      id: "r",
-      rotulo: "Receitas",
-      realizado: p.atual.receitas,
-      previsto: p.previstosDoMes.receitas,
-    },
-  ];
-  const maximo = Math.max(1, ...linhas.map((l) => l.realizado + l.previsto));
+/** Quanto entrou e saiu por conta. Transferência fica de fora: não é dinheiro novo nem gasto. */
+function PorConta({ itens, qs }: { itens: MovimentoDaConta[]; qs: string }) {
+  const rs = useDinheiro();
+  const visiveis = itens.filter((c) => c.receitas + c.despesas > 0);
+  const maximo = Math.max(1, ...visiveis.map((c) => Math.max(c.receitas, c.despesas)));
   return (
-    <section className="pn-card" aria-labelledby="pn-prev-t">
-      <div className="pn-titulo">
-        <div>
-          <h2 id="pn-prev-t">Realizado e previsto em {mesPorExtenso(p.mes)}</h2>
-          <p className="pn-subtitulo">Projeção total do mês somando o que ainda está previsto</p>
-        </div>
-        <span className="pn-legenda" aria-hidden="true">
-          <i className="solido" /> Realizado <i className="listrado" /> Previsto
-        </span>
+    <section aria-labelledby="por-conta">
+      <div className="tit">
+        <h2 id="por-conta">Por conta</h2>
       </div>
-      <ul className="pn-categorias">
-        {linhas.map((l) => {
-          const total = l.realizado + l.previsto;
-          const pct = total > 0 ? Math.round((l.realizado / total) * 100) : 0;
-          return (
-            <li key={l.id}>
-              <div className="pn-linha">
-                <span className="prev-rotulo">
-                  <i className={`cat-dot ${l.id}`} aria-hidden="true" />
-                  <strong>{l.rotulo}</strong>
-                  {total > 0 ? <span className="pn-delta neutro">{pct}% realizado</span> : null}
-                </span>
-                <span className="pn-valor">{mascararValor(formatBRL(total), oculto)}</span>
-              </div>
-              <div className="pn-trilho pn-empilhado" aria-hidden="true">
-                <i
-                  className={l.id}
-                  style={{ width: `${(l.realizado / maximo) * 100}%` }}
-                  title={oculto ? undefined : `Realizado: ${formatBRL(l.realizado)}`}
-                />
-                <i
-                  className={`${l.id} previsto`}
-                  style={{ width: `${(l.previsto / maximo) * 100}%` }}
-                  title={oculto ? undefined : `Previsto: ${formatBRL(l.previsto)}`}
-                />
-              </div>
-              <div className="pn-sub">
-                <span>Realizado {mascararValor(formatBRL(l.realizado), oculto)}</span>
-                <span>Ainda previsto {mascararValor(formatBRL(l.previsto), oculto)}</span>
+      {visiveis.length === 0 ? (
+        <EstadoVazio titulo="Nenhuma conta teve movimento" />
+      ) : (
+        <ul>
+          {visiveis.map((c) => (
+            <li key={c.id} className="rank pilhado">
+              <Link to={`/lancamentos?${qs}&contaId=${c.id}`} className="lk">
+                {c.nome}
+              </Link>
+              <span className="mini t2">
+                Entrou {rs(c.receitas)}, saiu {rs(c.despesas)}
+              </span>
+              <div className="medw par-medidas" aria-hidden="true">
+                <div className="med">
+                  <i className="s" style={largura(pct(c.receitas, maximo))} />
+                </div>
+                <div className="med">
+                  <i className="r" style={largura(pct(c.despesas, maximo))} />
+                </div>
               </div>
             </li>
-          );
-        })}
-      </ul>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

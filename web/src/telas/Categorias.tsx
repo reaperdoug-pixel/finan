@@ -1,143 +1,167 @@
-import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { useAcoes } from "../acoes";
 import { api, ApiErro } from "../api";
-import { Modal } from "../componentes/Modal";
 import { DialogoSenha } from "../componentes/DialogoSenha";
-import { rotuloTipo } from "../formato";
+import { Chave } from "../componentes/Escolha";
+import { Erro, EsqueletoLista, EstadoVazio } from "../componentes/Estados";
+import { Modal } from "../componentes/Modal";
+import { useApi } from "../dados";
 import { useMe } from "../sessao";
 import type { Categoria } from "../tipos";
 
+/** A API aceita três níveis: grupo, subgrupo e item. */
+const NIVEL_MAXIMO = 3;
+
+type Aberto =
+  | { tipo: "nova"; pai: Categoria | null; de: Categoria["tipo"] }
+  | { tipo: "editar" | "inativar"; c: Categoria };
+
 export function Categorias() {
   const { permissoes } = useMe();
-  const [arvore, setArvore] = useState<Categoria[]>([]);
-  const [erro, setErro] = useState<string | null>(null);
-  const [nova, setNova] = useState<{ pai: Categoria | null } | null>(null);
-  const [editando, setEditando] = useState<Categoria | null>(null);
-  const [inativar, setInativar] = useState<Categoria | null>(null);
-
-  const carregar = useCallback(async () => {
-    setArvore((await api<{ arvore: Categoria[] }>("/categorias")).arvore);
-  }, []);
-  useEffect(() => {
-    carregar().catch((e) => setErro(e instanceof ApiErro ? e.message : "Falha ao carregar"));
-  }, [carregar]);
+  const { mudou, avisar } = useAcoes();
+  const { dados, erro } = useApi<{ arvore: Categoria[] }>(
+    "/categorias",
+    "Não foi possível carregar as categorias",
+  );
+  const [aberto, setAberto] = useState<Aberto | null>(null);
+  const fechar = () => setAberto(null);
+  const feito = (texto: string) => {
+    fechar();
+    mudou();
+    avisar(texto);
+  };
 
   return (
-    <>
-      <div className="pagina-cab">
-        <h1>Categorias</h1>
+    <div className="pg junta">
+      <div className="cab">
+        <div>
+          <h1>Categorias</h1>
+          <p className="meta">Cada categoria pode ter subcategorias. O gasto delas soma na de cima.</p>
+        </div>
         {permissoes.categorias.cadastrar ? (
-          <button type="button" className="btn" onClick={() => setNova({ pai: null })}>
-            Nova categoria raiz
+          <button
+            type="button"
+            className="btn"
+            onClick={() => setAberto({ tipo: "nova", pai: null, de: "despesa" })}
+          >
+            Nova categoria
           </button>
         ) : null}
       </div>
-      {erro ? <p className="erro" role="alert">{erro}</p> : null}
-      {nova ? (
-        <FormCategoria
-          pai={nova.pai}
-          inicial={null}
-          aoCancelar={() => setNova(null)}
-          aoSalvo={async () => {
-            setNova(null);
-            await carregar();
-          }}
-        />
+      <Erro>{erro}</Erro>
+      {dados === null ? (
+        erro ? null : <EsqueletoLista linhas={6} rotulo="Carregando categorias" />
+      ) : (
+        <div className="duas">
+          {(["despesa", "receita"] as const).map((tipo) => {
+            const nos = dados.arvore.filter((c) => c.tipo === tipo);
+            const titulo = tipo === "despesa" ? "Despesas" : "Receitas";
+            return (
+              <section key={tipo} aria-labelledby={`cat-${tipo}`}>
+                <div className="tit">
+                  <h2 id={`cat-${tipo}`}>{titulo}</h2>
+                </div>
+                {nos.length === 0 ? (
+                  <EstadoVazio
+                    titulo={`Nenhuma categoria de ${tipo}`}
+                    descricao={tipo === "despesa" ? "Comece por casa, mercado, transporte." : "Comece por salário ou vendas."}
+                    acao={
+                      permissoes.categorias.cadastrar ? (
+                        <button
+                          type="button"
+                          className="sec"
+                          onClick={() => setAberto({ tipo: "nova", pai: null, de: tipo })}
+                        >
+                          Criar categoria de {tipo}
+                        </button>
+                      ) : null
+                    }
+                  />
+                ) : (
+                  <Nos nos={nos} raiz aoAbrir={setAberto} />
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {aberto?.tipo === "nova" ? (
+        <FormCategoria pai={aberto.pai} de={aberto.de} inicial={null} aoFechar={fechar} aoSalvo={feito} />
       ) : null}
-      {editando ? (
-        <FormCategoria
-          pai={null}
-          inicial={editando}
-          aoCancelar={() => setEditando(null)}
-          aoSalvo={async () => {
-            setEditando(null);
-            await carregar();
-          }}
-        />
+      {aberto?.tipo === "editar" ? (
+        <FormCategoria pai={null} de={aberto.c.tipo} inicial={aberto.c} aoFechar={fechar} aoSalvo={feito} />
       ) : null}
-      <ListaNos
-        nos={arvore}
-        nivel={0}
-        podeCadastrar={permissoes.categorias.cadastrar}
-        podeAlterar={permissoes.categorias.alterar}
-        podeExcluir={permissoes.categorias.excluir}
-        onFilha={(c) => setNova({ pai: c })}
-        onEditar={setEditando}
-        onInativar={setInativar}
-      />
-      {inativar ? (
+      {aberto?.tipo === "inativar" ? (
         <DialogoSenha
-          titulo={`Inativar ${inativar.nome}`}
-          aoFechar={() => setInativar(null)}
+          titulo={`Inativar ${aberto.c.nome}`}
+          explicacao="Só dá para inativar uma categoria sem lançamentos nem subcategorias ativas."
+          perigo
+          aoFechar={fechar}
           aoConfirmar={async (senha) => {
-            await api(`/categorias/${inativar.id}/inativar`, { method: "POST", body: { senha } });
-            setInativar(null);
-            await carregar();
+            await api(`/categorias/${aberto.c.id}/inativar`, { method: "POST", body: { senha } });
+            feito(`${aberto.c.nome} foi para Inativos.`);
           }}
         />
       ) : null}
-    </>
+    </div>
   );
 }
 
-function ListaNos({
+function Nos({
   nos,
-  nivel,
-  podeCadastrar,
-  podeAlterar,
-  podeExcluir,
-  onFilha,
-  onEditar,
-  onInativar,
+  raiz = false,
+  aoAbrir,
 }: {
   nos: Categoria[];
-  nivel: number;
-  podeCadastrar: boolean;
-  podeAlterar: boolean;
-  podeExcluir: boolean;
-  onFilha: (c: Categoria) => void;
-  onEditar: (c: Categoria) => void;
-  onInativar: (c: Categoria) => void;
+  raiz?: boolean;
+  aoAbrir: (a: Aberto) => void;
 }) {
+  const p = useMe().permissoes.categorias;
   return (
-    <ul className="arvore">
+    <ul className={`arvore${raiz ? " raiz" : ""}`}>
       {nos.map((c) => (
-        <li key={c.id} className="no" style={{ "--n": nivel } as CSSProperties}>
-          <div className="cab">
-            <span className={`ponto ${c.tipo}`} aria-hidden="true" />
-            <strong>{c.nome}</strong>
-            <span className="meta">
-              {rotuloTipo(c.tipo)} · {rotuloTipo(c.natureza)}
+        <li key={c.id}>
+          <div className="no-cab">
+            {raiz ? <span className={`folhinha ${c.tipo}`} aria-hidden="true" /> : null}
+            <span className="tx">
+              <b className="quebra">{c.nome}</b>
+              {c.natureza === "fixa" ? <small>{c.tipo === "receita" ? "Entrada fixa" : "Gasto fixo"}</small> : null}
             </span>
             <span className="acoes">
-              {podeCadastrar && c.nivel < 3 ? (
-                <button type="button" className="btn-sec" onClick={() => onFilha(c)}>
+              {p.cadastrar && c.nivel < NIVEL_MAXIMO ? (
+                <button
+                  type="button"
+                  className="lk"
+                  aria-label={`Subcategoria de ${c.nome}`}
+                  onClick={() => aoAbrir({ tipo: "nova", pai: c, de: c.tipo })}
+                >
                   Subcategoria
                 </button>
               ) : null}
-              {podeAlterar ? (
-                <button type="button" className="btn-sec" onClick={() => onEditar(c)}>
+              {p.alterar ? (
+                <button
+                  type="button"
+                  className="lk"
+                  aria-label={`Editar ${c.nome}`}
+                  onClick={() => aoAbrir({ tipo: "editar", c })}
+                >
                   Editar
                 </button>
               ) : null}
-              {podeExcluir ? (
-                <button type="button" className="btn-perigo" onClick={() => onInativar(c)}>
+              {p.excluir ? (
+                <button
+                  type="button"
+                  className="lk verm"
+                  aria-label={`Inativar ${c.nome}`}
+                  onClick={() => aoAbrir({ tipo: "inativar", c })}
+                >
                   Inativar
                 </button>
               ) : null}
             </span>
           </div>
-          {c.filhas.length ? (
-            <ListaNos
-              nos={c.filhas}
-              nivel={nivel + 1}
-              podeCadastrar={podeCadastrar}
-              podeAlterar={podeAlterar}
-              podeExcluir={podeExcluir}
-              onFilha={onFilha}
-              onEditar={onEditar}
-              onInativar={onInativar}
-            />
-          ) : null}
+          {c.filhas.length ? <Nos nos={c.filhas} aoAbrir={aoAbrir} /> : null}
         </li>
       ))}
     </ul>
@@ -146,25 +170,29 @@ function ListaNos({
 
 function FormCategoria({
   pai,
+  de,
   inicial,
-  aoCancelar,
+  aoFechar,
   aoSalvo,
 }: {
   pai: Categoria | null;
+  de: Categoria["tipo"];
   inicial: Categoria | null;
-  aoCancelar: () => void;
-  aoSalvo: () => Promise<void>;
+  aoFechar: () => void;
+  aoSalvo: (texto: string) => void;
 }) {
   const [nome, setNome] = useState(inicial?.nome ?? "");
-  const [tipo, setTipo] = useState<"receita" | "despesa">(inicial?.tipo ?? pai?.tipo ?? "despesa");
-  const [natureza, setNatureza] = useState<"fixa" | "variavel">(
+  const [tipo, setTipo] = useState<Categoria["tipo"]>(de);
+  const [natureza, setNatureza] = useState<Categoria["natureza"]>(
     inicial?.natureza ?? pai?.natureza ?? "variavel",
   );
   const [erro, setErro] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
     setErro(null);
+    setEnviando(true);
     try {
       if (inicial) {
         await api(`/categorias/${inicial.id}`, { method: "PATCH", body: { nome, natureza } });
@@ -174,41 +202,57 @@ function FormCategoria({
           body: { nome, natureza, ...(pai ? { paiId: pai.id } : { tipo }) },
         });
       }
-      await aoSalvo();
+      aoSalvo(inicial ? "Categoria atualizada." : `${nome.trim()} criada.`);
     } catch (err) {
       setErro(err instanceof ApiErro ? err.message : "Não foi possível salvar");
+    } finally {
+      setEnviando(false);
     }
   }
 
   return (
     <Modal
-      titulo={inicial ? "Editar categoria" : pai ? "Nova subcategoria" : "Nova categoria"}
-      icone={inicial ? "editar" : "mais"}
+      titulo={inicial ? "Editar categoria" : pai ? `Nova subcategoria de ${pai.nome}` : "Nova categoria"}
+      rotuloSalvar={inicial ? "Salvar alterações" : "Criar categoria"}
+      enviando={enviando}
       erro={erro}
       aoEnviar={(e) => void enviar(e)}
-      aoFechar={aoCancelar}
+      aoFechar={aoFechar}
     >
-      {pai && !inicial ? <p className="meta">Filha de {pai.nome}</p> : null}
       <label>
         Nome
-        <input value={nome} onChange={(e) => setNome(e.target.value)} required maxLength={80} />
+        <input
+          value={nome}
+          onChange={(e) => setNome(e.target.value)}
+          placeholder={tipo === "receita" ? "Ex.: salário" : "Ex.: mercado"}
+          required
+          maxLength={80}
+          autoComplete="off"
+        />
       </label>
       {!inicial && !pai ? (
-        <label>
-          Tipo
-          <select value={tipo} onChange={(e) => setTipo(e.target.value as "receita" | "despesa")}>
-            <option value="despesa">Despesa</option>
-            <option value="receita">Receita</option>
-          </select>
-        </label>
+        <Chave
+          rotulo="Tipo"
+          opcoes={[
+            { id: "despesa", nome: "Despesa" },
+            { id: "receita", nome: "Receita" },
+          ]}
+          valor={tipo}
+          aoMudar={setTipo}
+        />
       ) : null}
-      <label>
-        Natureza
-        <select value={natureza} onChange={(e) => setNatureza(e.target.value as "fixa" | "variavel")}>
-          <option value="variavel">Variável</option>
-          <option value="fixa">Fixa</option>
-        </select>
-      </label>
+      <div className="cp">
+        <Chave
+          rotulo="Costuma ser"
+          opcoes={[
+            { id: "variavel", nome: "Variável" },
+            { id: "fixa", nome: "Fixa" },
+          ]}
+          valor={natureza}
+          aoMudar={setNatureza}
+        />
+        <p className="meta">Fixa é a que se repete parecida todo mês. Cada lançamento novo já vem assim.</p>
+      </div>
     </Modal>
   );
 }

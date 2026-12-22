@@ -1,349 +1,290 @@
-import { formatBRL } from "@finan/shared";
-import { useCallback, useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { api, ApiErro } from "../api";
-import { ControlesVisao, useDadosPainel } from "../componentes/ControlesPainel";
-import { folhasDaArvore, FormLancamento } from "../componentes/FormLancamento";
-import { Icone, iconeConta } from "../componentes/Icones";
-import { MarcaFinan } from "../componentes/MarcaFinan";
-import { formatarData } from "../formato";
-import { gerarAlertas, mesPorExtenso } from "../painel-alertas";
-import { mascararValor, usePrivacidade } from "../privacidade";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useAcoes } from "../acoes";
+import { useApi } from "../dados";
+import { Erro, EsqueletoLista, EstadoVazio } from "../componentes/Estados";
+import { FDoMes } from "../componentes/FDoMes";
+import { Icone } from "../componentes/Icones";
+import { LinhaLancamento, LinhaPendente } from "../componentes/LinhaLancamento";
+import { MedidaOrcamento, porUrgencia } from "../componentes/MedidaOrcamento";
+import { Regua, VisaoPorConta } from "../componentes/Regua";
+import { SaldoDiario } from "../componentes/SaldoDiario";
+import { ValorGrande } from "../componentes/ValorGrande";
+import { hojeSP, leituraDaConta, primeiroDiaDoMes, ultimoDiaDoMes } from "../formato";
+import { fraseDoMes, nomeDoMes, resumirMes } from "../mes";
+import { gerarAlertas } from "../painel-alertas";
+import { mascararValor, useDinheiro, usePrivacidade } from "../privacidade";
 import { podeLancar } from "../rotas";
 import { useMe } from "../sessao";
-import type { Categoria, Conta, Contato, Painel as DadosPainel } from "../tipos";
+import type { ListaOrcamentos, PaginaLancamentos, Painel as DadosPainel } from "../tipos";
 
 /** Mais que isso deixa de ser leitura de relance. Os mais graves vêm primeiro. */
-const MAX_AVISOS = 4;
-
-function rotuloConta(tipo: Conta["tipo"]): string {
-  if (tipo === "banco") return "Conta bancária";
-  if (tipo === "cartao") return "Cartão";
-  return "Carteira";
-}
+const MAX_AVISOS = 2;
+const NA_LISTA = 7;
 
 export function PainelGeral() {
   const { permissoes } = useMe();
-  const [params, setParams] = useSearchParams();
-  const { mes, setMes, contaId, setContaId, dados, erro, setErro, recarregar } = useDadosPainel();
+  const { mes, setMes, contaId, cadastros } = useAcoes();
+  const { dados: p, erro } = useApi<DadosPainel>(`/painel?mes=${mes}${contaId ? `&contaId=${contaId}` : ""}`);
+  const { dados: orc } = useApi<ListaOrcamentos>(permissoes.orcamentos.ver ? `/orcamentos?mes=${mes}` : null);
 
-  const [novoTipo, setNovoTipo] = useState<"despesa" | "receita" | null>(null);
-  const [cats, setCats] = useState<Categoria[]>([]);
-  const [contas, setContas] = useState<Conta[]>([]);
-  const [contatos, setContatos] = useState<Contato[]>([]);
-  const [carregandoForm, setCarregandoForm] = useState(false);
-  const podeCriar = podeLancar(permissoes);
-
-  const abrirNovoLancamento = useCallback(
-    async (tipo: "despesa" | "receita") => {
-      setCarregandoForm(true);
-      setErro(null);
-      try {
-        const [c, ct, cts] = await Promise.all([
-          api<{ arvore: Categoria[] }>("/categorias"),
-          api<{ contas: Conta[] }>("/contas"),
-          permissoes.contatos.ver
-            ? api<{ contatos: Contato[] }>("/contatos")
-            : Promise.resolve({ contatos: [] as Contato[] }),
-        ]);
-        setCats(folhasDaArvore(c.arvore));
-        setContas(ct.contas);
-        setContatos(cts.contatos);
-        setNovoTipo(tipo);
-      } catch (e) {
-        setErro(e instanceof ApiErro ? e.message : "Não foi possível abrir o formulário");
-      } finally {
-        setCarregandoForm(false);
-      }
-    },
-    [permissoes.contatos.ver, setErro],
-  );
-
-  // Suporta atalhos /painel?novo=despesa ou /painel?novo=receita vindos da busca rápida.
-  useEffect(() => {
-    const novo = params.get("novo");
-    if (!podeCriar || (novo !== "despesa" && novo !== "receita")) return;
-    const proximo = new URLSearchParams(params);
-    proximo.delete("novo");
-    setParams(proximo, { replace: true });
-    void abrirNovoLancamento(novo);
-  }, [params, setParams, podeCriar, abrirNovoLancamento]);
-
-  return (
-    <>
-      <div className="pagina-cab">
-        <div>
-          <h1>Painel</h1>
-          <p className="cab-subtitulo">Seu saldo, as movimentações do mês e o previsto</p>
-        </div>
-        {podeCriar ? (
-          <div className="cab-acoes">
-            <button
-              type="button"
-              className="btn-despesa cab-novo"
-              disabled={carregandoForm}
-              onClick={() => void abrirNovoLancamento("despesa")}
-            >
-              + Nova despesa
-            </button>
-            <button
-              type="button"
-              className="btn cab-novo"
-              disabled={carregandoForm}
-              onClick={() => void abrirNovoLancamento("receita")}
-            >
-              + Nova receita
-            </button>
-          </div>
-        ) : null}
-      </div>
-
-      <ControlesVisao
-        mes={mes}
-        aoMudarMes={setMes}
-        contaId={contaId}
-        aoMudarConta={setContaId}
-        contas={dados?.contas?.itens}
-      />
-
-      {erro ? <p className="erro" role="alert">{erro}</p> : null}
-      {!dados && !erro ? <SkeletonPainel /> : null}
-      {dados ? <Conteudo p={dados} /> : null}
-
-      {novoTipo ? (
-        <FormLancamento
-          inicial={null}
-          tipoPadrao={novoTipo}
-          categorias={cats}
-          contas={contas}
-          contatos={contatos}
-          aoCancelar={() => setNovoTipo(null)}
-          aoSalvo={async () => {
-            setNovoTipo(null);
-            recarregar();
-          }}
-        />
-      ) : null}
-
-      {podeCriar ? (
-        <button
-          type="button"
-          className="fab"
-          aria-label="Nova despesa"
-          disabled={carregandoForm}
-          onClick={() => void abrirNovoLancamento("despesa")}
-        >
-          +
-        </button>
-      ) : null}
-    </>
-  );
-}
-
-function SkeletonPainel() {
-  return (
-    <div className="pn" aria-busy="true" aria-label="Carregando painel">
-      <div className="pn-card pn-skel pn-skel-hero" />
-      <div className="pn-duas-colunas">
-        <div className="pn-card pn-skel pn-skel-card" />
-        <div className="pn-card pn-skel pn-skel-card" />
-      </div>
-    </div>
-  );
-}
-
-function Conteudo({ p }: { p: DadosPainel }) {
-  const vazio =
+  const comecando =
+    p !== null &&
+    !contaId &&
+    p.mes === p.hoje.slice(0, 7) &&
+    cadastros.carregado &&
     p.serie.every((m) => m.receitas === 0 && m.despesas === 0) &&
     p.previstosDoMes.quantidade === 0 &&
-    p.atrasados.quantidade === 0 &&
-    (p.contas?.itens.length ?? 0) === 0;
-  if (vazio) {
-    return (
-      <div className="vazio vazio-ilustrado">
-        <IlustracaoComeco />
-        <p className="vazio-titulo">Ainda não há lançamentos para mostrar</p>
-        <Link to="/lancamentos">Registre o primeiro</Link>
-      </div>
-    );
-  }
+    p.atrasados.quantidade === 0;
+
   return (
-    <div className="pn">
-      <HeroSaldo p={p} />
-      <div className="pn-duas-colunas">
-        <PontosDeAtencao p={p} />
-        {p.contas ? <SaldosPorConta p={p} /> : null}
-      </div>
-      <div className="pn-rodape-analises">
-        <Link
-          to="/analises"
-          className="pn-atalho-analises"
-          aria-label="Ver gráficos e análises completas"
-        >
-          <span className="pn-atalho-esq">
-            <Icone nome="analises" />
-            <span>
-              <strong>Ver gráficos e análises completas</strong>
-              <small>Série de 6 meses, distribuição por grupos, fixas × variáveis e fôlego do saldo</small>
-            </span>
-          </span>
-          <Icone nome="seta-dir" />
-        </Link>
-      </div>
+    <div className="pg">
+      <h1 className="so-leitor">Início</h1>
+      {comecando ? (
+        <PrimeirosPassos />
+      ) : (
+        <>
+          <section className="heroi" aria-label="Resumo do mês">
+            <div className="manchete">
+              {p ? <Manchete p={p} /> : <p className="frase">{erro ? "Resumo do mês" : "Carregando o mês"}</p>}
+              <div className="manchete-lado">
+                <VisaoPorConta contas={p?.contas?.itens ?? []} />
+                <Regua mes={mes} aoMudar={setMes} contaId={contaId} />
+              </div>
+            </div>
+            <Erro>{erro}</Erro>
+            {p ? (
+              <>
+                <FDoMes r={resumoDoPainel(p)} saldo={saldoDoMes(p)} />
+                <Avisos p={p} orc={orc} />
+              </>
+            ) : erro ? null : (
+              <div className="esq-heroi" role="status" aria-busy="true" aria-label="Carregando o mês" />
+            )}
+          </section>
+
+          <div className="duas">
+            {p?.saldoDiario?.length ? <SaldoDiario dias={p.saldoDiario} hoje={p.hoje} /> : null}
+            <ListaDoMes mes={mes} contaId={contaId} />
+          </div>
+
+          <div className="duas">
+            {orc && orc.orcamentos.length > 0 ? <OrcamentoResumido orc={orc} /> : null}
+            {p?.contas ? <ContasResumidas contas={p.contas.itens} /> : null}
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
-function HeroSaldo({ p }: { p: DadosPainel }) {
-  const { oculto } = usePrivacidade();
-  const resultado = p.atual.receitas - p.atual.despesas;
-  const contaSel = p.contaId ? p.contas?.itens.find((c) => c.id === p.contaId) : undefined;
-  const temSaldo = p.contas !== null;
-  const valorPrincipal = temSaldo ? (contaSel ? contaSel.saldo : p.contas!.total) : resultado;
-  const tituloHero = contaSel
-    ? `Saldo · ${contaSel.nome}`
-    : temSaldo
-      ? "Saldo consolidado"
-      : `Resultado de ${mesPorExtenso(p.mes)}`;
+const resumoDoPainel = (p: DadosPainel) =>
+  resumirMes({
+    receitas: p.atual.receitas,
+    despesas: p.atual.despesas,
+    receitasPrevistas: p.previstosDoMes.receitas,
+    despesasPrevistas: p.previstosDoMes.despesas,
+  });
 
+/** Saldo de hoje no mês corrente; nos outros, o do último dia. Sem ver contas, nada. */
+function saldoDoMes(p: DadosPainel): { rotulo: string; valor: number } | null {
+  if (!p.contas) return null;
+  const atual = p.hoje.slice(0, 7);
+  if (p.mes === atual) {
+    const conta = p.contas.itens.find((c) => c.id === p.contaId);
+    // Só o cartão em foco: o que interessa é a fatura, não um saldo negativo.
+    if (conta?.tipo === "cartao") return leituraDaConta(conta);
+    return { rotulo: "Em conta hoje", valor: conta ? conta.saldo : p.contas.total };
+  }
+  const ultimo = p.saldoDiario?.at(-1);
+  if (!ultimo) return null;
+  return { rotulo: p.mes < atual ? "Em conta no fim do mês" : "Previsão no fim do mês", valor: ultimo.saldo };
+}
+
+function Manchete({ p }: { p: DadosPainel }) {
+  const { sobra } = resumoDoPainel(p);
   return (
-    <section
-      className={`pn-card pn-hero pn-hero-saldo ${valorPrincipal < 0 ? "negativo" : "positivo"}`}
-      aria-labelledby="pn-saldo-t"
-    >
-      <div className="pn-hero-topo">
-        <h2 id="pn-saldo-t" className="pn-hero-rotulo">
-          <Icone nome={contaSel ? iconeConta(contaSel.tipo) : "contas"} />
-          <span>{tituloHero}</span>
-        </h2>
-        <span className="pn-hero-topo-dir">
-          <span className="pn-hero-hoje">Hoje, {formatarData(p.hoje)}</span>
-          <span className="pn-hero-selo" aria-hidden="true">
-            <MarcaFinan tamanho={22} />
-          </span>
-        </span>
-      </div>
-
-      <p className={`pn-grande ${valorPrincipal < 0 ? "negativo-txt" : ""}`}>
-        {valorPrincipal < 0 && !oculto ? "−" : ""}
-        {mascararValor(formatBRL(Math.abs(valorPrincipal)), oculto)}
-      </p>
-
-      <dl className="pn-hero-metricas">
-        <div>
-          <dt>Entradas no mês</dt>
-          <dd className="receita">
-            <span className="pn-sinal" aria-hidden="true">
-              +
-            </span>
-            {mascararValor(formatBRL(p.atual.receitas), oculto)}
-          </dd>
-          <span className="pn-hero-desc">Dinheiro que entrou</span>
-        </div>
-        <div>
-          <dt>Saídas no mês</dt>
-          <dd className="despesa">
-            <span className="pn-sinal" aria-hidden="true">
-              −
-            </span>
-            {mascararValor(formatBRL(p.atual.despesas), oculto)}
-          </dd>
-          <span className="pn-hero-desc">Dinheiro que saiu</span>
-        </div>
-        <div>
-          <dt>Saldo do mês</dt>
-          <dd className={resultado < 0 ? "despesa" : "receita"}>
-            {resultado < 0 && !oculto ? "−" : ""}
-            {mascararValor(formatBRL(Math.abs(resultado)), oculto)}
-          </dd>
-          <span className="pn-hero-desc">Entradas menos saídas</span>
-        </div>
-      </dl>
-    </section>
+    <div>
+      <p className="frase">{fraseDoMes(p.mes, sobra, p.hoje.slice(0, 7))}</p>
+      <ValorGrande centavos={Math.abs(sobra)} cor={sobra < 0 ? "verm" : ""} />
+    </div>
   );
 }
 
-function PontosDeAtencao({ p }: { p: DadosPainel }) {
+function Avisos({ p, orc }: { p: DadosPainel; orc: ListaOrcamentos | null }) {
   const { oculto } = usePrivacidade();
-  const alertas = gerarAlertas(p);
-  const visiveis = alertas.slice(0, MAX_AVISOS);
-  const escondidos = alertas.length - visiveis.length;
+  const rs = useDinheiro();
+  const [todos, setTodos] = useState(false);
+  // Aviso é sobre agora. Olhando um mês que já fechou, não há o que resolver nele.
+  if (p.mes < p.hoje.slice(0, 7)) return null;
+
+  const avisos = gerarAlertas(p)
+    // "Saiu mais do que entrou" já é a manchete da tela, com o previsto junto.
+    .filter((a) => a.id !== "despesas-acima-das-receitas")
+    .map((a) => ({
+      id: a.id,
+      critico: a.nivel === "critico",
+      titulo: a.titulo,
+      detalhe: a.valorCentavos === undefined ? a.detalhe : mascararValor(a.detalhe, oculto),
+      para: a.para,
+    }));
+  for (const o of orc?.mes === p.mes ? orc.orcamentos : []) {
+    if (o.gasto <= o.limite) continue;
+    avisos.push({
+      id: `orcamento-${o.id}`,
+      critico: true,
+      titulo: `${o.categoriaNome} passou do limite`,
+      detalhe: `${rs(o.gasto - o.limite)} acima do orçamento`,
+      para: "/orcamentos",
+    });
+  }
+  avisos.sort((a, b) => Number(b.critico) - Number(a.critico));
+  if (avisos.length === 0) return null;
+  const escondidos = todos ? 0 : avisos.length - MAX_AVISOS;
 
   return (
-    <section className="pn-card pn-atencao" aria-labelledby="pn-atencao-t">
-      <div className="pn-titulo">
-        <h2 id="pn-atencao-t">Pontos de atenção</h2>
-      </div>
-      {alertas.length === 0 ? (
-        <p className="pn-ok">Nada pede atenção agora. As contas e o mês estão em ordem.</p>
-      ) : (
-        <ul className="pn-lista-limpa">
-          {visiveis.map((a) => (
-            <li key={a.id}>
-              <Link className={`pn-lista-item pn-alerta-linha ${a.nivel}`} to={a.para}>
-                <span className={`pn-badge-ico ${a.nivel}`} aria-hidden="true">
-                  <Icone nome="alerta" />
-                </span>
-                <span className="pn-lista-txt">
-                  <strong>{a.titulo}</strong>
-                  <small>
-                    {a.valorCentavos !== undefined ? mascararValor(a.detalhe, oculto) : a.detalhe}
-                  </small>
-                </span>
-                <span className="pn-chevron" aria-hidden="true">
-                  <Icone nome="seta-dir" />
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+    <div>
+      <ul className="avisos" aria-label="Avisos">
+        {avisos.slice(0, todos ? undefined : MAX_AVISOS).map((a) => (
+          <li key={a.id} className={`aviso${a.critico ? " r" : ""}`}>
+            <Icone nome="alerta" />
+            <span>
+              <b>{a.titulo}</b>
+              {a.detalhe}
+            </span>
+            <Link to={a.para} className="lk" aria-label={`Conferir: ${a.titulo}`}>
+              Conferir
+            </Link>
+          </li>
+        ))}
+      </ul>
       {escondidos > 0 ? (
-        <p className="pn-mais">
-          Mais {escondidos} {escondidos === 1 ? "aviso menos grave" : "avisos menos graves"}
-        </p>
+        <button type="button" className="lk" onClick={() => setTodos(true)}>
+          Mais {escondidos} {escondidos === 1 ? "aviso" : "avisos"}
+        </button>
       ) : null}
-    </section>
+    </div>
   );
 }
 
-function SaldosPorConta({ p }: { p: DadosPainel }) {
-  const { oculto } = usePrivacidade();
-  const contas = p.contas!;
+/** Mês corrente e futuros: o que falta acontecer. Mês passado: os maiores valores. */
+function ListaDoMes({ mes, contaId }: { mes: string; contaId: string }) {
+  const atual = hojeSP().slice(0, 7);
+  const passado = mes < atual;
+  const q = new URLSearchParams({
+    dataAte: ultimoDiaDoMes(`${mes}-01`),
+    status: passado ? "realizado" : "previsto",
+    ordem: passado ? "maiores" : "antigos",
+    limite: String(NA_LISTA),
+  });
+  // No mês corrente entram também os atrasados de meses anteriores: ainda pedem resposta.
+  if (mes !== atual) q.set("dataDesde", primeiroDiaDoMes(`${mes}-01`));
+  if (contaId) q.set("contaId", contaId);
+  const { dados, erro } = useApi<PaginaLancamentos>(`/lancamentos?${q}`);
+  const nome = nomeDoMes(mes, atual);
+  const verTudo = `/lancamentos?mes=${mes}${passado ? "" : "&status=previsto"}${contaId ? `&contaId=${contaId}` : ""}`;
 
   return (
-    <section className="pn-card pn-contas-card" aria-labelledby="pn-contas-t">
-      <div className="pn-titulo">
-        <h2 id="pn-contas-t">Saldos por conta</h2>
-        <Link to="/contas" className="pn-link">
-          Ver contas
+    <section aria-labelledby="lista-do-mes">
+      <div className="tit">
+        <h2 id="lista-do-mes">
+          {passado ? `Os maiores de ${nome}` : mes === atual ? `Ainda em ${nome}` : `Previsto para ${nome}`}
+        </h2>
+        <Link to={verTudo} className="lk">
+          {dados && dados.total > NA_LISTA && !passado ? `Ver os ${dados.total}` : "Ver tudo"}
         </Link>
       </div>
-      {contas.itens.length === 0 ? (
-        <p className="meta">Nenhuma conta ativa.</p>
+      <Erro>{erro}</Erro>
+      {dados === null ? (
+        erro ? null : <EsqueletoLista />
+      ) : dados.lancamentos.length === 0 ? (
+        passado ? (
+          <EstadoVazio titulo="Nada lançado neste mês" />
+        ) : (
+          <EstadoVazio
+            titulo={mes === atual ? "Tudo confirmado" : "Nada previsto ainda"}
+            descricao={
+              mes === atual
+                ? "Não há mais nada previsto até o fim do mês."
+                : "O que se repete ou foi parcelado aparece aqui."
+            }
+          />
+        )
       ) : (
-        <ul className="pn-lista-limpa">
-          {contas.itens.map((c) => {
-            const selecionada = p.contaId === c.id;
+        <ul className="ls">
+          {dados.lancamentos.map((l) =>
+            l.status === "previsto" ? (
+              <LinhaPendente key={l.id} l={l} />
+            ) : (
+              <li key={l.id}>
+                <LinhaLancamento l={l} comDia />
+              </li>
+            ),
+          )}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function OrcamentoResumido({ orc }: { orc: ListaOrcamentos }) {
+  const { oculto } = usePrivacidade();
+  const rs = useDinheiro();
+  return (
+    <section aria-labelledby="orc-resumo">
+      <div className="tit">
+        <h2 id="orc-resumo">Orçamento</h2>
+        <Link to="/orcamentos" className="lk">
+          Ver tudo
+        </Link>
+      </div>
+      <ul>
+        {[...orc.orcamentos]
+          .sort(porUrgencia)
+          .slice(0, 4)
+          .map((o) => {
+            const passou = o.gasto > o.limite;
+            return (
+              <li key={o.id} className="rank">
+                <b className="quebra">{o.categoriaNome}</b>
+                <span>
+                  <b className={passou && !oculto ? "verm" : ""}>{rs(Math.abs(o.limite - o.gasto))}</b>{" "}
+                  <span className="t2">{passou ? "acima" : "livres"}</span>
+                </span>
+                <MedidaOrcamento gasto={o.gasto} previsto={o.previsto} limite={o.limite} />
+              </li>
+            );
+          })}
+      </ul>
+    </section>
+  );
+}
+
+function ContasResumidas({ contas }: { contas: NonNullable<DadosPainel["contas"]>["itens"] }) {
+  const { oculto } = usePrivacidade();
+  const rs = useDinheiro();
+  return (
+    <section aria-labelledby="contas-resumo">
+      <div className="tit">
+        <h2 id="contas-resumo">Contas</h2>
+        <Link to="/contas" className="lk">
+          Ver tudo
+        </Link>
+      </div>
+      {contas.length === 0 ? (
+        <EstadoVazio titulo="Nenhuma conta ativa" />
+      ) : (
+        <ul className="ls">
+          {contas.map((c) => {
+            const x = leituraDaConta(c);
             return (
               <li key={c.id}>
-                <Link
-                  to={`/lancamentos?contaId=${c.id}`}
-                  className={`pn-lista-item${c.saldo < 0 ? " negativa" : ""}${selecionada ? " selecionada" : ""}`}
-                >
-                  <span className="pn-lista-txt">
-                    <strong>{c.nome}</strong>
-                    <small>{rotuloConta(c.tipo)}</small>
+                <Link to={`/lancamentos?contaId=${c.id}`} className="lin">
+                  <span className="tx">
+                    <b>{c.nome}</b>
+                    <small>{x.rotulo}</small>
                   </span>
-                  <span className="pn-lista-dir">
-                    <span className={`pn-valor ${c.saldo < 0 ? "despesa" : ""}`}>
-                      {c.saldo < 0 && !oculto ? "−" : ""}
-                      {mascararValor(formatBRL(Math.abs(c.saldo)), oculto)}
-                    </span>
-                    <span className="pn-chevron" aria-hidden="true">
-                      <Icone nome="seta-dir" />
-                    </span>
-                  </span>
+                  <span className={`vl ${x.negativo && !oculto ? "verm" : ""}`}>{rs(x.valor)}</span>
                 </Link>
               </li>
             );
@@ -354,37 +295,56 @@ function SaldosPorConta({ p }: { p: DadosPainel }) {
   );
 }
 
-/** Calendário com a linha do saldo subindo: o painel vazio mostra o que vem pela frente. */
-function IlustracaoComeco() {
-  const dias: [number, number][] = [];
-  for (let l = 0; l < 4; l++) for (let c = 0; c < 5; c++) if (!(l === 3 && c === 4)) dias.push([c, l]);
+/** Antes do primeiro lançamento: o caminho mais curto até ter um mês para ler. */
+function PrimeirosPassos() {
+  const { permissoes } = useMe();
+  const { cadastros, lancar } = useAcoes();
+  const temConta = cadastros.contas.length > 0;
+  const temCategoria = cadastros.arvore.length > 0;
+  const passos = [
+    {
+      nome: "Crie uma conta",
+      detalhe: "Banco, carteira ou cartão, com o saldo que ela tem hoje.",
+      feito: temConta,
+      acao: permissoes.contas.cadastrar ? <Link to="/contas" className="sec">Criar conta</Link> : null,
+    },
+    {
+      nome: "Crie as categorias",
+      detalhe: "Salário, casa, mercado. Dá para mudar depois.",
+      feito: temCategoria,
+      acao: permissoes.categorias.cadastrar ? <Link to="/categorias" className="sec">Criar categorias</Link> : null,
+    },
+    {
+      nome: "Lance o que entrou ou saiu",
+      detalhe: "Na hora, o app mostra quanto deve sobrar no mês.",
+      feito: false,
+      acao:
+        podeLancar(permissoes) && temConta && temCategoria ? (
+          <button type="button" className="btn v" onClick={() => lancar()}>
+            Fazer o primeiro
+          </button>
+        ) : null,
+    },
+  ];
   return (
-    <svg viewBox="0 0 160 140" width="150" height="132" aria-hidden="true" fill="none">
-      <rect x="10" y="20" width="140" height="112" rx="14" fill="var(--ilustra-fundo)" stroke="var(--ilustra-traco)" strokeWidth="2" />
-      <path d="M10 46h140" stroke="var(--ilustra-traco)" strokeWidth="2" />
-      <rect x="40" y="8" width="10" height="24" rx="5" fill="var(--ilustra-fundo)" stroke="var(--ilustra-traco-forte)" strokeWidth="2" />
-      <rect x="110" y="8" width="10" height="24" rx="5" fill="var(--ilustra-fundo)" stroke="var(--ilustra-traco-forte)" strokeWidth="2" />
-      {dias.map(([c, l]) => (
-        <rect
-          key={`${c}-${l}`}
-          x={24 + c * 24}
-          y={58 + l * 17}
-          width="16"
-          height="10"
-          rx="3"
-          stroke="var(--ilustra-traco)"
-          strokeWidth="1.6"
-        />
-      ))}
-      <path
-        d="M22 108c12-10 20-14 30-9s16 3 26-6 18-6 28-3 20-14 32-34"
-        stroke="var(--graf-1)"
-        strokeWidth="3.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="138" cy="56" r="5" fill="var(--graf-1)" />
-      <circle cx="138" cy="56" r="10" fill="var(--graf-1)" opacity="0.18" />
-    </svg>
+    <section className="pilha" aria-labelledby="passos-t">
+      <div className="titulo-analise">
+        <h2 id="passos-t" className="grande-texto">
+          Veja quanto sobra antes do mês acabar.
+        </h2>
+        <p className="frase">Três passos e o primeiro mês aparece aqui.</p>
+      </div>
+      <ol className="passos">
+        {passos.map((x) => (
+          <li key={x.nome} className={x.feito ? "feito" : ""}>
+            <span className="tx">
+              <b>{x.nome}</b>
+              <small>{x.detalhe}</small>
+            </span>
+            {x.feito ? <span className="tag v">Feito</span> : x.acao}
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

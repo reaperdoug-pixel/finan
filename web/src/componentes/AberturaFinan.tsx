@@ -1,21 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { MarcaFinan, NomeFinan } from "./MarcaFinan";
 
-const TAMANHO = 96;
-
 /**
  * Abertura depois do login: breve. A marca aparece com um fade curto e entra
  * no app. Clique ou tecla pula. Com movimento reduzido, um fade ainda mais curto.
  */
-export function AberturaFinan({
-  origem: _origem,
-  aoTerminar,
-}: {
-  /** Mantido por compatibilidade com o Login; a abertura não voa mais do cartão. */
-  origem: DOMRect | null;
-  aoTerminar: () => void;
-}) {
-  void _origem;
+export function AberturaFinan({ aoTerminar }: { aoTerminar: () => void }) {
   const [saindo, setSaindo] = useState(false);
   const terminar = useRef(aoTerminar);
   terminar.current = aoTerminar;
@@ -42,12 +32,8 @@ export function AberturaFinan({
       aria-label="Entrando no FINAN"
       onClick={() => terminar.current()}
     >
-      <div className="abertura-palco" style={{ width: TAMANHO, height: TAMANHO }}>
-        <MarcaFinan tamanho={TAMANHO} />
-      </div>
-      <div className="abertura-nome">
-        <NomeFinan altura={34} />
-      </div>
+      <MarcaFinan tamanho={96} />
+      <NomeFinan altura={34} />
     </div>
   );
 }

@@ -37,7 +37,6 @@ export function TrocarSenha({ aoFechar, aoTrocada }: { aoFechar: () => void; aoT
   return (
     <Modal
       titulo="Alterar senha"
-      icone="cadeado"
       rotuloSalvar="Alterar senha"
       dica="Ao trocar, os outros aparelhos em que você está logado são desconectados."
       enviando={enviando}

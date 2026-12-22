@@ -2,10 +2,18 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { exigirPermissao, temPermissao } from "../auth/permissoes.js";
 import type { AuthConfig } from "../auth/routes.js";
-import { dataDeHoje, ErroPainel, montarPainel } from "./servico.js";
+import { dataDeHoje, ErroPainel, mesesDaRegua, montarPainel } from "./servico.js";
 
 const consulta = z.object({
   mes: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Informe o mês no formato AAAA-MM")
+    .optional(),
+  contaId: z.uuid("Conta inválida").optional(),
+});
+
+const consultaMeses = z.object({
+  ate: z
     .string()
     .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Informe o mês no formato AAAA-MM")
     .optional(),
@@ -37,6 +45,31 @@ export function rotasPainel(app: FastifyInstance, cfg: AuthConfig): void {
         verContas,
         contaId: q.data.contaId,
       });
+    } catch (e) {
+      if (e instanceof ErroPainel) return reply.code(404).send({ erro: e.message });
+      throw e;
+    }
+  });
+
+  // Régua de meses: seis meses com realizado e previsto. Mesmas permissões do painel.
+  app.get("/painel/meses", async (req, reply) => {
+    if (!exigirPermissao(req, reply, "lancamentos", "ver")) return reply;
+    const q = consultaMeses.safeParse(req.query);
+    if (!q.success) {
+      return reply.code(400).send({ erro: q.error.issues[0]?.message ?? "Parâmetros inválidos" });
+    }
+    if (q.data.contaId && !temPermissao(req.sessao, "contas", "ver")) {
+      return reply.code(403).send({ erro: "Sem permissão" });
+    }
+    const hoje = dataDeHoje();
+    try {
+      const meses = await mesesDaRegua(
+        db,
+        req.sessao.usuario.titularId,
+        q.data.ate ?? hoje.slice(0, 7),
+        q.data.contaId,
+      );
+      return { hoje, meses };
     } catch (e) {
       if (e instanceof ErroPainel) return reply.code(404).send({ erro: e.message });
       throw e;

@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { AjudaContato, useSuporte } from "../componentes/Ajuda";
 import { Icone } from "../componentes/Icones";
 import { linkWhatsapp } from "../suporte";
@@ -7,8 +7,8 @@ import { ApiErro } from "../api";
 import { destinoAposLogin, sessaoExpirou } from "../destino";
 import { rotaInicial } from "../rotas";
 import { useSessao } from "../sessao";
-import { AssinaturaDegeHub } from "../componentes/AssinaturaDegeHub";
-import { MarcaFinan, NomeFinan } from "../componentes/MarcaFinan";
+import { Entrada } from "../componentes/Entrada";
+import { Erro } from "../componentes/Estados";
 import { AberturaFinan } from "../componentes/AberturaFinan";
 
 export function Login() {
@@ -23,8 +23,7 @@ export function Login() {
   const [verSenha, setVerSenha] = useState(false);
   const suporte = useSuporte();
   // Depois de entrar, a abertura toca antes de ir para o app; o destino fica guardado aqui.
-  const [abertura, setAbertura] = useState<{ destino: string; origem: DOMRect | null } | null>(null);
-  const emblema = useRef<HTMLSpanElement>(null);
+  const [abertura, setAbertura] = useState<string | null>(null);
 
   // `enviando` segura o redirecionamento automático entre a sessão chegar e a abertura começar.
   if (!carregando && me && !enviando && !abertura) {
@@ -42,10 +41,7 @@ export function Login() {
     setEnviando(true);
     try {
       const dados = await entrar(email, senha);
-      setAbertura({
-        destino: destinoAposLogin(local.state, rotaInicial(dados.permissoes, dados.usuario.papel)),
-        origem: emblema.current?.getBoundingClientRect() ?? null,
-      });
+      setAbertura(destinoAposLogin(local.state, rotaInicial(dados.permissoes, dados.usuario.papel)));
     } catch (err) {
       setErro(err instanceof ApiErro ? err.message : "Não foi possível entrar");
     } finally {
@@ -54,51 +50,33 @@ export function Login() {
   }
 
   return (
-    <div className="login">
-      {abertura ? (
-        <AberturaFinan
-          origem={abertura.origem}
-          aoTerminar={() => nav(abertura.destino, { replace: true })}
-        />
-      ) : null}
-      <div className={`login-coluna${abertura ? " saindo" : ""}`} aria-hidden={abertura ? true : undefined}>
-        <header className="login-topo">
-          <h1 className="marca">
-            <span className="login-emblema" ref={emblema}>
-              <MarcaFinan tamanho={44} />
-            </span>
-            <NomeFinan altura={31} />
-          </h1>
-          <p className="login-lema">Controle de receitas, despesas e contas</p>
-          <p className="login-selo">Acesso exclusivo</p>
-        </header>
-
-        <form className="caixa" onSubmit={(e) => void enviar(e)}>
-          <div className="login-campo">
-            <label htmlFor="login-email">E-mail</label>
-            <div className="login-entrada">
-              <span className="login-ico" aria-hidden="true">
-                <Icone nome="email" />
-              </span>
-              <input
-                id="login-email"
-                type="email"
-                name="email"
-                autoComplete="username"
-                placeholder="seu@email.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-          </div>
-          <div className="login-campo">
-            <div className="login-campo-cab">
+    <>
+      {abertura ? <AberturaFinan aoTerminar={() => nav(abertura, { replace: true })} /> : null}
+      <Entrada
+        titulo="Veja quanto sobra antes do mês acabar."
+        subtitulo="Acesso exclusivo para convidados."
+        oculta={abertura !== null}
+      >
+        <form onSubmit={(e) => void enviar(e)}>
+          <label className="campo">
+            E-mail
+            <input
+              type="email"
+              name="email"
+              autoComplete="username"
+              placeholder="seu@email.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </label>
+          <div className="cp">
+            <div className="rotulo-linha">
               <label htmlFor="login-senha">Senha</label>
               {suporte ? (
                 // Não há recuperação automática: quem redefine é o admin (decisão 43).
                 <a
-                  className="login-esqueci"
+                  className="lk"
                   href={linkWhatsapp(suporte, "esqueci minha senha")}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -107,12 +85,10 @@ export function Login() {
                 </a>
               ) : null}
             </div>
-            <div className="login-entrada">
-              <span className="login-ico" aria-hidden="true">
-                <Icone nome="cadeado" />
-              </span>
+            <div className="senha">
               <input
                 id="login-senha"
+                className="in"
                 type={verSenha ? "text" : "password"}
                 name="senha"
                 autoComplete="current-password"
@@ -122,34 +98,25 @@ export function Login() {
               />
               <button
                 type="button"
-                className="login-olho"
+                className="ico"
                 aria-label={verSenha ? "Esconder senha" : "Mostrar senha"}
-                aria-pressed={verSenha}
                 onClick={() => setVerSenha((v) => !v)}
               >
                 <Icone nome={verSenha ? "olho-fechado" : "olho"} />
               </button>
             </div>
           </div>
-          {avisoExpirou && !erro ? (
-            <p className="meta">Sua sessão expirou. Entre de novo para continuar.</p>
-          ) : null}
-          {erro ? <p className="erro" role="alert">{erro}</p> : null}
-          <button type="submit" className="btn login-entrar" disabled={enviando || carregando}>
+          {avisoExpirou && !erro ? <p>Sua sessão expirou. Entre de novo para continuar.</p> : null}
+          <Erro>{erro}</Erro>
+          <button type="submit" className="btn v g" disabled={enviando || carregando}>
             Entrar
-            <span className="login-entrar-seta" aria-hidden="true">
-              <Icone nome="seta-dir" />
-            </span>
           </button>
         </form>
-
         <AjudaContato
-          cartao
           texto={erro ? "Não consegue entrar?" : "Precisa de ajuda com seu acesso?"}
           assunto="não consigo entrar"
         />
-        <AssinaturaDegeHub className="assinatura-publica" />
-      </div>
-    </div>
+      </Entrada>
+    </>
   );
 }

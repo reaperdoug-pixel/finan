@@ -59,7 +59,8 @@ export function gerarAlertas(p: Painel): Alerta[] {
   const saldoReferencia = p.contaId ? contaFiltrada?.saldo : p.contas?.total;
 
   for (const c of contasAvaliadas) {
-    if (c.saldo < 0) {
+    // Cartão no negativo é fatura em aberto, o normal de um cartão: não é problema (decisão 58).
+    if (c.saldo < 0 && c.tipo !== "cartao") {
       alertas.push({
         id: `conta-negativa-${c.id}`,
         nivel: "critico",
@@ -72,7 +73,7 @@ export function gerarAlertas(p: Painel): Alerta[] {
   }
 
   const falta = p.previstosDoMes.despesas - p.previstosDoMes.receitas;
-  if (saldoReferencia !== undefined && falta > 0 && saldoReferencia < falta) {
+  if (contaFiltrada?.tipo !== "cartao" && saldoReferencia !== undefined && falta > 0 && saldoReferencia < falta) {
     const diferenca = falta - saldoReferencia;
     alertas.push({
       id: "saldo-nao-cobre-previstos",

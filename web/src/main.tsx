@@ -3,11 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { App } from "./App";
 import { SessaoProvider } from "./sessao";
-import "@fontsource/geist/latin-400.css";
-import "@fontsource/geist/latin-500.css";
-import "@fontsource/geist/latin-600.css";
-import "@fontsource/jetbrains-mono/latin-400.css";
-import "@fontsource/jetbrains-mono/latin-500.css";
+import "@fontsource-variable/mona-sans/wdth.css";
 import "./estilo.css";
 
 createRoot(document.getElementById("root")!).render(

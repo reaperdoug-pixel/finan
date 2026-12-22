@@ -1,10 +1,10 @@
 /**
  * Versão do app (decisão 57), única para API e front. Formato MAIOR.MENOR.CORREÇÃO:
- * função nova sobe o MENOR (1.2.0 → 1.3.0); só correção sobe o último (1.2.0 → 1.2.1).
+ * redesenho do app inteiro sobe o MAIOR (decisão 58); função nova sobe o MENOR (1.2.0 → 1.3.0); só correção sobe o último (1.2.0 → 1.2.1).
  * Toda versão nova precisa da sua entrada em `web/src/novidades.ts`, e o `version` do
  * `package.json` da raiz acompanha este valor (os testes conferem as duas coisas).
  */
-export const VERSAO_APP = "1.2.0";
+export const VERSAO_APP = "2.0.0";
 
 /** Compara duas versões MAIOR.MENOR.CORREÇÃO: negativo se `a` < `b`, 0 se iguais, positivo se `a` > `b`. */
 export function compararVersoes(a: string, b: string): number {

@@ -1,85 +1,55 @@
-import { useEffect, useId, useRef, type FormEvent, type ReactNode } from "react";
-import { Icone, type NomeIcone } from "./Icones";
+import type { FormEvent, ReactNode } from "react";
+import { Camada } from "./Camada";
+import { Icone } from "./Icones";
 
-/** Janela de cadastro: cabeçalho com ícone, corpo com campos e rodapé com Cancelar / Salvar. */
+/** Gaveta de cadastro: título, campos e um botão principal no pé. */
 export function Modal({
   titulo,
-  icone = "mais",
   dica,
   erro,
   rotuloSalvar = "Salvar",
   enviando = false,
+  rodape,
   aoEnviar,
   aoFechar,
   children,
 }: {
   titulo: string;
-  icone?: NomeIcone;
   dica?: string;
   erro?: string | null;
   rotuloSalvar?: string;
   enviando?: boolean;
+  /** Leitura que acompanha o botão, como a prévia do mês. */
+  rodape?: ReactNode;
   aoEnviar: (e: FormEvent) => void;
   aoFechar: () => void;
   children: ReactNode;
 }) {
-  const tituloId = useId();
-  const caixa = useRef<HTMLFormElement>(null);
-  const fechar = useRef(aoFechar);
-  fechar.current = aoFechar;
-
-  useEffect(() => {
-    const anterior = document.activeElement as HTMLElement | null;
-    caixa.current?.querySelector<HTMLElement>("input:not([type=checkbox]), select, textarea")?.focus();
-    const tecla = (e: KeyboardEvent) => {
-      if (e.key === "Escape") fechar.current();
-    };
-    document.addEventListener("keydown", tecla);
-    return () => {
-      document.removeEventListener("keydown", tecla);
-      anterior?.focus?.();
-    };
-  }, []);
-
   return (
-    <div
-      className="dialogo"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={tituloId}
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) aoFechar();
-      }}
-    >
-      <form className="caixa modal" ref={caixa} onSubmit={aoEnviar}>
-        <header className="modal-cab">
-          <span className="modal-icone" aria-hidden="true">
-            <Icone nome={icone} />
-          </span>
-          <h2 id={tituloId}>{titulo}</h2>
-          <button type="button" className="modal-x" aria-label="Fechar" onClick={aoFechar}>
+    <Camada rotulo={titulo} aoFechar={aoFechar}>
+      <form className="gav" onSubmit={aoEnviar}>
+        <header>
+          <h2>{titulo}</h2>
+          <button type="button" className="ico" aria-label="Fechar" onClick={aoFechar}>
             <Icone nome="fechar" />
           </button>
         </header>
-        <div className="modal-corpo">
+        <div className="cor">
           {children}
-          {dica ? (
-            <p className="modal-dica">
-              <Icone nome="info" />
-              <span>{dica}</span>
+          {dica ? <p className="meta">{dica}</p> : null}
+        </div>
+        <footer>
+          {rodape}
+          {erro ? (
+            <p className="erro" role="alert">
+              {erro}
             </p>
           ) : null}
-          {erro ? <p className="erro" role="alert">{erro}</p> : null}
-        </div>
-        <footer className="modal-pe">
-          <button type="button" className="modal-cancelar" onClick={aoFechar}>
-            Cancelar
-          </button>
-          <button type="submit" className="btn modal-salvar" disabled={enviando}>
+          <button type="submit" className="btn v g" disabled={enviando}>
             {rotuloSalvar}
           </button>
         </footer>
       </form>
-    </div>
+    </Camada>
   );
 }

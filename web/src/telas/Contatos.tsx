@@ -1,272 +1,218 @@
-import { formatBRL } from "@finan/shared";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { useAcoes } from "../acoes";
 import { api, ApiErro } from "../api";
+import { contatoCasaBusca } from "../busca-contatos";
 import { DialogoSenha } from "../componentes/DialogoSenha";
-import { EsqueletoLista, EstadoVazio } from "../componentes/Estados";
+import { Chave } from "../componentes/Escolha";
+import { Erro, EsqueletoLista, EstadoVazio } from "../componentes/Estados";
 import { Icone } from "../componentes/Icones";
 import { Modal } from "../componentes/Modal";
-import { contatoCasaBusca } from "../busca-contatos";
+import { useApi } from "../dados";
 import { formatarDocumento, rotuloTipo } from "../formato";
+import { useDinheiro } from "../privacidade";
 import { useMe } from "../sessao";
 import type { Contato } from "../tipos";
 
 type FiltroContato = "todos" | "me_devem" | "eu_devo" | "clientes" | "fornecedores";
 
+const FILTROS: { id: FiltroContato; nome: string; casa: (c: Contato) => boolean }[] = [
+  { id: "todos", nome: "Todos", casa: () => true },
+  { id: "me_devem", nome: "Me devem", casa: (c) => c.aReceber > 0 },
+  { id: "eu_devo", nome: "Eu devo", casa: (c) => c.aPagar > 0 },
+  { id: "clientes", nome: "Clientes", casa: (c) => c.papel !== "fornecedor" },
+  { id: "fornecedores", nome: "Fornecedores", casa: (c) => c.papel !== "cliente" },
+];
+
 export function Contatos() {
   const { permissoes } = useMe();
-  const [lista, setLista] = useState<Contato[]>([]);
-  const [carregando, setCarregando] = useState(true);
-  const [erro, setErro] = useState<string | null>(null);
+  const { mudou, avisar } = useAcoes();
+  const rs = useDinheiro();
+  const { dados, erro } = useApi<{ contatos: Contato[] }>("/contatos", "Não foi possível carregar os contatos");
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState<FiltroContato>("todos");
   const [form, setForm] = useState<Contato | "novo" | null>(null);
   const [inativar, setInativar] = useState<Contato | null>(null);
 
-  const carregar = useCallback(async () => {
-    setErro(null);
-    const r = await api<{ contatos: Contato[] }>("/contatos");
-    setLista(r.contatos);
-  }, []);
-
-  useEffect(() => {
-    setCarregando(true);
-    carregar()
-      .catch((e) => setErro(e instanceof ApiErro ? e.message : "Falha ao carregar"))
-      .finally(() => setCarregando(false));
-  }, [carregar]);
-
-  const totalAReceber = lista.reduce((s, c) => s + c.aReceber, 0);
-  const totalAPagar = lista.reduce((s, c) => s + c.aPagar, 0);
-  const qtdMeDevem = lista.filter((c) => c.aReceber > 0).length;
-  const qtdEuDevo = lista.filter((c) => c.aPagar > 0).length;
-
-  const filtrados = lista.filter((c) => {
-    if (filtro === "me_devem" && c.aReceber <= 0) return false;
-    if (filtro === "eu_devo" && c.aPagar <= 0) return false;
-    if (filtro === "clientes" && c.papel !== "cliente" && c.papel !== "ambos") return false;
-    if (filtro === "fornecedores" && c.papel !== "fornecedor" && c.papel !== "ambos") return false;
-    return contatoCasaBusca(c, busca);
-  });
-
-  const abas: Array<{ id: FiltroContato; rotulo: string; qtd?: number }> = [
-    { id: "todos", rotulo: "Todos", qtd: lista.length },
-    { id: "me_devem", rotulo: "Me devem", qtd: qtdMeDevem },
-    { id: "eu_devo", rotulo: "Eu devo", qtd: qtdEuDevo },
-    { id: "clientes", rotulo: "Clientes" },
-    { id: "fornecedores", rotulo: "Fornecedores" },
+  const lista = dados?.contatos ?? [];
+  const casa = FILTROS.find((f) => f.id === filtro)!.casa;
+  const filtrados = lista.filter((c) => casa(c) && contatoCasaBusca(c, busca));
+  const pendencias = [
+    { id: "me_devem" as const, nome: "Me devem", valor: lista.reduce((s, c) => s + c.aReceber, 0), quem: "a receber" },
+    { id: "eu_devo" as const, nome: "Eu devo", valor: lista.reduce((s, c) => s + c.aPagar, 0), quem: "a pagar" },
   ];
 
   return (
-    <>
-      <div className="pagina-cab">
+    <div className="pg junta">
+      <div className="cab">
         <div>
           <h1>Contatos</h1>
-          <p className="meta">
-            Clientes, fornecedores e prestadores (PF e PJ) — veja quanto pagou, recebeu e o que está pendente
-          </p>
+          <p className="meta">Quem paga você e quem você paga.</p>
         </div>
         {permissoes.contatos.cadastrar ? (
-          <button type="button" className="btn cab-novo" onClick={() => setForm("novo")}>
+          <button type="button" className="btn" onClick={() => setForm("novo")}>
             Novo contato
           </button>
         ) : null}
       </div>
+      <Erro>{erro}</Erro>
 
-      {erro ? <p className="erro" role="alert">{erro}</p> : null}
-
-      {lista.length > 0 ? (
+      {dados === null ? (
+        erro ? null : <EsqueletoLista linhas={5} rotulo="Carregando contatos" />
+      ) : lista.length === 0 ? (
+        <EstadoVazio
+          titulo="Nenhum contato ainda"
+          descricao="Cadastre clientes e fornecedores para saber quanto cada um pagou, recebeu e ainda falta."
+        />
+      ) : (
         <>
-          <div className="contatos-resumo">
-            <button
-              type="button"
-              className={`pn-card contato-kpi${filtro === "me_devem" ? " ativo" : ""}`}
-              onClick={() => setFiltro((f) => (f === "me_devem" ? "todos" : "me_devem"))}
-            >
-              <span className="contato-kpi-rotulo">A receber (me devem)</span>
-              <strong className="pn-valor receita">{formatBRL(totalAReceber)}</strong>
-              <small>
-                {qtdMeDevem === 0
-                  ? "Nenhuma pendência a receber"
-                  : qtdMeDevem === 1
-                    ? "1 contato com previsto a receber"
-                    : `${qtdMeDevem} contatos com previstos a receber`}
-              </small>
-            </button>
-            <button
-              type="button"
-              className={`pn-card contato-kpi${filtro === "eu_devo" ? " ativo" : ""}`}
-              onClick={() => setFiltro((f) => (f === "eu_devo" ? "todos" : "eu_devo"))}
-            >
-              <span className="contato-kpi-rotulo">A pagar (eu devo)</span>
-              <strong className="pn-valor despesa">{formatBRL(totalAPagar)}</strong>
-              <small>
-                {qtdEuDevo === 0
-                  ? "Nenhuma pendência a pagar"
-                  : qtdEuDevo === 1
-                    ? "1 contato com previsto a pagar"
-                    : `${qtdEuDevo} contatos com previstos a pagar`}
-              </small>
-            </button>
-          </div>
-
-          <div className="contatos-filtros">
-            <input
-              type="search"
-              className="contatos-busca"
-              placeholder="Buscar por nome, CPF/CNPJ ou observação…"
-              aria-label="Buscar contato"
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-            />
-            <div className="contatos-chips" role="group" aria-label="Filtrar contatos">
-              {abas.map((a) => (
+          <div className="resumo-contatos">
+            {pendencias.map((x) => {
+              const n = lista.filter(FILTROS.find((f) => f.id === x.id)!.casa).length;
+              return (
                 <button
-                  key={a.id}
+                  key={x.id}
                   type="button"
-                  className={`chip-filtro${filtro === a.id ? " ativo" : ""}`}
-                  onClick={() => setFiltro(a.id)}
+                  className={filtro === x.id ? "on" : undefined}
+                  aria-pressed={filtro === x.id}
+                  onClick={() => setFiltro((f) => (f === x.id ? "todos" : x.id))}
                 >
-                  {a.rotulo}
-                  {a.qtd !== undefined ? <span className="chip-qtd">{a.qtd}</span> : null}
+                  <span className="t2">{x.nome}</span>
+                  <b>{rs(x.valor)}</b>
+                  <span className="mini t2">
+                    {n === 0 ? `Nada ${x.quem}` : `${n} ${n === 1 ? "contato" : "contatos"} com previsto ${x.quem}`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="filtros">
+            <label className="cpbusca">
+              <Icone nome="buscar" />
+              <input
+                type="search"
+                placeholder="Nome, documento ou observação"
+                aria-label="Buscar contato"
+                autoComplete="off"
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+              />
+            </label>
+            <div className="filtros rola" role="group" aria-label="Filtrar contatos">
+              {FILTROS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  className={`chip${filtro === f.id ? " on" : ""}`}
+                  aria-pressed={filtro === f.id}
+                  onClick={() => setFiltro(f.id)}
+                >
+                  {f.nome}
                 </button>
               ))}
             </div>
           </div>
+          {filtrados.length === 0 ? (
+            <EstadoVazio titulo="Nenhum contato com este filtro" descricao="Mude a busca ou escolha outro grupo." />
+          ) : (
+            <ul className="ls">
+              {filtrados.map((c) => (
+                <li key={c.id} className="reg">
+                  <span className="tx">
+                    <b>{c.nome}</b>
+                    <small>
+                      {[rotuloTipo(c.papel), rotuloTipo(c.tipo).toLowerCase(), formatarDocumento(c.documento)]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </small>
+                    {c.observacao ? <small>{c.observacao}</small> : null}
+                  </span>
+                  <dl className="contato-valores">
+                    {[
+                      { nome: "Me deve", valor: c.aReceber },
+                      { nome: "Eu devo", valor: c.aPagar },
+                      { nome: "Recebido", valor: c.recebido },
+                      { nome: "Pago", valor: c.pago },
+                    ]
+                      .filter((x) => x.valor > 0)
+                      .map((x) => (
+                        <div key={x.nome}>
+                          <dt>{x.nome}</dt>
+                          <dd>{rs(x.valor)}</dd>
+                        </div>
+                      ))}
+                  </dl>
+                  <div className="acoes largo">
+                    {permissoes.lancamentos.ver && c.totalLancamentos > 0 ? (
+                      <Link to={`/lancamentos?contatoId=${c.id}&periodo=todos`} className="lk">
+                        Lançamentos ({c.totalLancamentos})
+                      </Link>
+                    ) : null}
+                    {permissoes.lancamentos.ver && c.aReceber + c.aPagar > 0 ? (
+                      <Link to={`/lancamentos?contatoId=${c.id}&status=previsto&periodo=todos`} className="lk">
+                        Ver pendentes
+                      </Link>
+                    ) : null}
+                    {permissoes.contatos.alterar ? (
+                      <button type="button" className="lk" aria-label={`Editar ${c.nome}`} onClick={() => setForm(c)}>
+                        Editar
+                      </button>
+                    ) : null}
+                    {permissoes.contatos.excluir ? (
+                      <button
+                        type="button"
+                        className="lk verm"
+                        aria-label={`Inativar ${c.nome}`}
+                        onClick={() => setInativar(c)}
+                      >
+                        Inativar
+                      </button>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </>
-      ) : null}
+      )}
 
       {form ? (
         <FormContato
           inicial={form === "novo" ? null : form}
-          aoCancelar={() => setForm(null)}
-          aoSalvo={async () => {
+          aoFechar={() => setForm(null)}
+          aoSalvo={(texto) => {
             setForm(null);
-            await carregar();
+            mudou();
+            avisar(texto);
           }}
         />
       ) : null}
-
-      {carregando ? (
-        <EsqueletoLista linhas={5} rotulo="Carregando contatos" />
-      ) : lista.length === 0 ? (
-        <EstadoVazio
-          titulo="Nenhum contato ainda"
-          descricao="Cadastre fornecedores e clientes para acompanhar pagamentos, recebimentos e pendências."
-        />
-      ) : filtrados.length === 0 ? (
-        <EstadoVazio titulo="Nenhum contato com este filtro" descricao="Ajuste a busca ou escolha outra aba." />
-      ) : (
-        <ul className="lista lista-contatos">
-          {filtrados.map((c) => (
-            <li key={c.id} className="contato-item">
-              <div className="contato-topo">
-                <span className="marca-tipo" aria-hidden="true">
-                  <Icone nome={c.tipo} />
-                </span>
-                <div className="contato-id">
-                  <strong>{c.nome}</strong>
-                  <span className="meta">
-                    <span className="pilula">{c.tipo.toUpperCase()}</span>
-                    <span className="pilula">{rotuloTipo(c.papel)}</span>
-                    {c.documento ? <span className="mono">{formatarDocumento(c.documento)}</span> : null}
-                    {c.observacao ? <span className="obs">· {c.observacao}</span> : null}
-                  </span>
-                </div>
-              </div>
-
-              <dl className="contato-totais">
-                {c.aReceber > 0 ? (
-                  <div className="destaque-receber">
-                    <dt>Me deve (previsto)</dt>
-                    <dd className="pn-valor receita">{formatBRL(c.aReceber)}</dd>
-                  </div>
-                ) : null}
-                {c.aPagar > 0 ? (
-                  <div className="destaque-pagar">
-                    <dt>Eu devo (previsto)</dt>
-                    <dd className="pn-valor despesa">{formatBRL(c.aPagar)}</dd>
-                  </div>
-                ) : null}
-                <div>
-                  <dt>Recebido</dt>
-                  <dd className={`pn-valor${c.recebido > 0 ? " receita" : ""}`}>
-                    {formatBRL(c.recebido)}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Pago</dt>
-                  <dd className={`pn-valor${c.pago > 0 ? " despesa" : ""}`}>{formatBRL(c.pago)}</dd>
-                </div>
-              </dl>
-
-              <div className="acoes">
-                {permissoes.lancamentos.ver && c.totalLancamentos > 0 ? (
-                  <Link
-                    to={`/lancamentos?contatoId=${c.id}&periodo=todos`}
-                    className="btn-sec btn-link-acao"
-                  >
-                    Lançamentos ({c.totalLancamentos})
-                  </Link>
-                ) : null}
-                {permissoes.lancamentos.ver && (c.aReceber > 0 || c.aPagar > 0) ? (
-                  <Link
-                    to={`/lancamentos?contatoId=${c.id}&status=previsto&periodo=todos`}
-                    className="btn-sec btn-link-acao"
-                  >
-                    Ver pendentes
-                  </Link>
-                ) : null}
-                {permissoes.contatos.alterar ? (
-                  <button type="button" className="btn-sec" onClick={() => setForm(c)}>
-                    Editar
-                  </button>
-                ) : null}
-                {permissoes.contatos.excluir ? (
-                  <button type="button" className="btn-perigo" onClick={() => setInativar(c)}>
-                    Inativar
-                  </button>
-                ) : null}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {permissoes.contatos.cadastrar ? (
-        <button
-          type="button"
-          className="fab"
-          aria-label="Novo contato"
-          onClick={() => setForm("novo")}
-        >
-          +
-        </button>
-      ) : null}
-
       {inativar ? (
         <DialogoSenha
           titulo={`Inativar ${inativar.nome}`}
+          explicacao="O contato sai das listas. Os lançamentos com ele continuam como estão."
+          perigo
           aoFechar={() => setInativar(null)}
           aoConfirmar={async (senha) => {
             await api(`/contatos/${inativar.id}/inativar`, { method: "POST", body: { senha } });
             setInativar(null);
-            await carregar();
+            mudou();
+            avisar(`${inativar.nome} foi para Inativos.`);
           }}
         />
       ) : null}
-    </>
+    </div>
   );
 }
 
 function FormContato({
   inicial,
-  aoCancelar,
+  aoFechar,
   aoSalvo,
 }: {
   inicial: Contato | null;
-  aoCancelar: () => void;
-  aoSalvo: () => Promise<void>;
+  aoFechar: () => void;
+  aoSalvo: (texto: string) => void;
 }) {
   const [nome, setNome] = useState(inicial?.nome ?? "");
   const [tipo, setTipo] = useState<Contato["tipo"]>(inicial?.tipo ?? "pj");
@@ -292,7 +238,7 @@ function FormContato({
       };
       if (inicial) await api(`/contatos/${inicial.id}`, { method: "PATCH", body: corpo });
       else await api("/contatos", { method: "POST", body: corpo });
-      await aoSalvo();
+      aoSalvo(inicial ? "Contato atualizado." : `${nome.trim()} cadastrado.`);
     } catch (err) {
       setErro(err instanceof ApiErro ? err.message : "Não foi possível salvar");
     } finally {
@@ -303,60 +249,62 @@ function FormContato({
   return (
     <Modal
       titulo={inicial ? "Editar contato" : "Novo contato"}
-      icone={inicial ? "editar" : "mais"}
-      dica="Vincule este contato aos lançamentos para filtrar gastos/receitas e acompanhar valores a pagar e a receber."
+      rotuloSalvar={inicial ? "Salvar alterações" : "Criar contato"}
+      dica="Escolha o contato ao lançar para acompanhar o que falta pagar e receber."
       enviando={enviando}
       erro={erro}
       aoEnviar={(e) => void enviar(e)}
-      aoFechar={aoCancelar}
+      aoFechar={aoFechar}
     >
-      <div className="modal-grade">
-        <label className="largo">
-          Nome ou razão social
-          <input
-            value={nome}
-            onChange={(e) => setNome(e.target.value)}
-            placeholder="Ex.: CPFL Energia, Maria Silva, Empresa X"
-            required
-            maxLength={120}
-          />
-        </label>
-        <label>
-          Tipo
-          <select value={tipo} onChange={(e) => setTipo(e.target.value as Contato["tipo"])}>
-            <option value="pj">Pessoa jurídica (PJ)</option>
-            <option value="pf">Pessoa física (PF)</option>
-          </select>
-        </label>
-        <label>
-          Papel
-          <select value={papel} onChange={(e) => setPapel(e.target.value as Contato["papel"])}>
-            <option value="fornecedor">Fornecedor</option>
-            <option value="cliente">Cliente</option>
-            <option value="ambos">Cliente e fornecedor</option>
-          </select>
-        </label>
-        <label className="largo">
-          {tipo === "pf" ? "CPF (opcional)" : "CNPJ (opcional)"}
-          <input
-            inputMode="numeric"
-            value={documento}
-            onChange={(e) => setDocumento(e.target.value)}
-            placeholder={tipo === "pf" ? "000.000.000-00" : "00.000.000/0000-00"}
-            maxLength={20}
-          />
-        </label>
-        <label className="largo">
-          Observação (opcional)
-          <textarea
-            rows={2}
-            maxLength={500}
-            value={observacao}
-            onChange={(e) => setObservacao(e.target.value)}
-            placeholder="Ex.: consultoria mensal, conta de luz da casa, serviço de manutenção"
-          />
-        </label>
-      </div>
+      <label>
+        Nome ou razão social
+        <input
+          value={nome}
+          onChange={(e) => setNome(e.target.value)}
+          placeholder="Ex.: companhia de energia"
+          required
+          maxLength={120}
+        />
+      </label>
+      <Chave
+        rotulo="É"
+        opcoes={[
+          { id: "pj", nome: "Empresa" },
+          { id: "pf", nome: "Pessoa" },
+        ]}
+        valor={tipo}
+        aoMudar={setTipo}
+      />
+      <Chave
+        rotulo="Papel"
+        opcoes={[
+          { id: "fornecedor", nome: "Fornecedor" },
+          { id: "cliente", nome: "Cliente" },
+          { id: "ambos", nome: "Os dois" },
+        ]}
+        valor={papel}
+        aoMudar={setPapel}
+      />
+      <label>
+        {tipo === "pf" ? "CPF (opcional)" : "CNPJ (opcional)"}
+        <input
+          inputMode="numeric"
+          value={documento}
+          onChange={(e) => setDocumento(e.target.value)}
+          placeholder={tipo === "pf" ? "000.000.000-00" : "00.000.000/0000-00"}
+          maxLength={20}
+        />
+      </label>
+      <label>
+        Observação (opcional)
+        <textarea
+          rows={2}
+          maxLength={500}
+          value={observacao}
+          onChange={(e) => setObservacao(e.target.value)}
+          placeholder="Ex.: consultoria mensal, conta de luz da casa, serviço de manutenção"
+        />
+      </label>
     </Modal>
   );
 }

@@ -1,220 +1,63 @@
-import { formatBRL } from "@finan/shared";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useAcoes } from "../acoes";
 import { api, ApiErro } from "../api";
-import { DialogoSenha } from "../componentes/DialogoSenha";
-import { EsqueletoLista, EstadoVazio } from "../componentes/Estados";
-import { folhasDaArvore, FormLancamento } from "../componentes/FormLancamento";
-import { FormTransferencia } from "../componentes/FormTransferencia";
+import { categoriasPlanas } from "../categorias";
+import { Erro, EsqueletoLista, EstadoVazio } from "../componentes/Estados";
 import { Icone } from "../componentes/Icones";
+import { LinhaLancamento } from "../componentes/LinhaLancamento";
+import { Recorrencias } from "../componentes/Recorrencias";
+import { Regua } from "../componentes/Regua";
+import { useApi } from "../dados";
 import {
-  deslocarMes,
-  formatarData,
   formatarDiaGrupo,
-  formatarMes,
   hojeSP,
+  mesCurto,
   primeiroDiaDoMes,
   rotuloTipo,
+  semanaCurta,
   ultimoDiaDoMes,
 } from "../formato";
-import { podeLancar } from "../rotas";
+import { nomeDoMes } from "../mes";
+import { useDinheiro } from "../privacidade";
+import { podeLancar, podeTransferir } from "../rotas";
 import { useMe } from "../sessao";
-import type { Categoria, Conta, Contato, Lancamento, Recorrencia, Transferencia } from "../tipos";
+import type { Contato, Lancamento, PaginaLancamentos, Transferencia } from "../tipos";
 
-const LIMITE_PAGINA = 50;
+/** Máximo que a API devolve por página. */
+const POR_PAGINA = 100;
+/** Com mais contas que isso, a escolha vai para uma lista em "Mais filtros". */
+const MAX_CONTAS_EM_CHIPS = 6;
 
-type ItemDia =
-  | { tipo: "lancamento"; l: Lancamento }
-  | { tipo: "transferencia"; t: Transferencia };
+const FILTROS = ["periodo", "tipo", "status", "contaId", "categoriaId", "contatoId", "busca"];
 
-function gruposPorDia(
-  lista: Lancamento[],
-  transferencias: Transferencia[],
-): { data: string; itens: ItemDia[] }[] {
-  const porData = new Map<string, ItemDia[]>();
-  for (const l of lista) {
-    const itens = porData.get(l.data) ?? [];
-    itens.push({ tipo: "lancamento", l });
-    porData.set(l.data, itens);
-  }
-  for (const t of transferencias) {
-    const itens = porData.get(t.data) ?? [];
-    itens.push({ tipo: "transferencia", t });
-    porData.set(t.data, itens);
-  }
-  return [...porData.entries()]
-    .sort(([a], [b]) => b.localeCompare(a))
-    .map(([data, itens]) => ({ data, itens }));
-}
-
-function mesValido(v: string | null): string {
-  return v && /^\d{4}-\d{2}$/.test(v) ? v : hojeSP().slice(0, 7);
-}
-
-export function Lancamentos() {
-  const { permissoes } = useMe();
-  const [params, setParams] = useSearchParams();
-
-  const mes = mesValido(params.get("mes"));
-  const todosMeses = params.get("periodo") === "todos";
-  const tipoFiltro =
-    params.get("tipo") === "receita" || params.get("tipo") === "despesa"
-      ? (params.get("tipo") as "receita" | "despesa")
-      : "";
-  const statusFiltro =
-    params.get("status") === "realizado" || params.get("status") === "previsto"
-      ? (params.get("status") as "realizado" | "previsto")
-      : "";
-  const contaFiltro = params.get("contaId") ?? "";
-  const catFiltro = params.get("categoriaId") ?? "";
-  const contatoFiltro = params.get("contatoId") ?? "";
-  const buscaFiltro = params.get("busca") ?? "";
-
-  const [lista, setLista] = useState<Lancamento[]>([]);
-  const [total, setTotal] = useState(0);
-  const [pagina, setPagina] = useState(1);
-  const [carregando, setCarregando] = useState(true);
-  const [carregandoMais, setCarregandoMais] = useState(false);
-  const [cats, setCats] = useState<Categoria[]>([]);
-  const [contas, setContas] = useState<Conta[]>([]);
-  const [contatos, setContatos] = useState<Contato[]>([]);
+/** Páginas 1 a `paginas` do filtro, refeitas a cada gravação. `null` = não buscar. */
+function usePaginas(filtro: string | null, paginas: number) {
+  const { revisao } = useAcoes();
+  const [dados, setDados] = useState<PaginaLancamentos | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [editando, setEditando] = useState<Lancamento | "novo" | null>(null);
-  const [inativarId, setInativarId] = useState<string | null>(null);
-  const [transferencias, setTransferencias] = useState<Transferencia[]>([]);
-  const [editandoTransferencia, setEditandoTransferencia] = useState<
-    Transferencia | "nova" | null
-  >(null);
-  const [inativarTransferenciaId, setInativarTransferenciaId] = useState<string | null>(null);
-  const [verRecorrencias, setVerRecorrencias] = useState(false);
-  const [recorrencias, setRecorrencias] = useState<Recorrencia[]>([]);
-  const [inativarRecorrencia, setInativarRecorrencia] = useState<Recorrencia | null>(null);
-  const [recarregarSeq, setRecarregarSeq] = useState(0);
-  const [mostrarFiltros, setMostrarFiltros] = useState(
-    Boolean(
-      todosMeses ||
-        tipoFiltro ||
-        statusFiltro ||
-        contaFiltro ||
-        catFiltro ||
-        contatoFiltro ||
-        buscaFiltro,
-    ),
-  );
-
-  const podeVerCats = permissoes.categorias.ver;
-  const podeVerContas = permissoes.contas.ver;
-  const podeVerContatos = permissoes.contatos.ver;
-  const podeCriar = podeLancar(permissoes);
-  const podeVerTransferencias = permissoes.lancamentos.ver && permissoes.contas.ver;
-  const podeTransferir = permissoes.lancamentos.cadastrar && permissoes.contas.ver;
-  const qtdFiltros = [
-    todosMeses,
-    tipoFiltro,
-    statusFiltro,
-    contaFiltro,
-    catFiltro,
-    contatoFiltro,
-    buscaFiltro,
-  ].filter(Boolean).length;
-  const filtrosVisiveis = mostrarFiltros || qtdFiltros > 0;
-
-  function atualizarFiltro(alteracoes: Record<string, string | null>) {
-    const proximo = new URLSearchParams(params);
-    for (const [k, v] of Object.entries(alteracoes)) {
-      if (v) proximo.set(k, v);
-      else proximo.delete(k);
-    }
-    setParams(proximo, { replace: true });
-  }
-
-  const montarQuery = useCallback(
-    (pag: number) => {
-      const q = new URLSearchParams();
-      if (!todosMeses) {
-        q.set("dataDesde", primeiroDiaDoMes(`${mes}-01`));
-        q.set("dataAte", ultimoDiaDoMes(`${mes}-01`));
-      }
-      if (tipoFiltro) q.set("tipo", tipoFiltro);
-      if (statusFiltro) q.set("status", statusFiltro);
-      if (contaFiltro) q.set("contaId", contaFiltro);
-      if (catFiltro) q.set("categoriaId", catFiltro);
-      if (contatoFiltro) q.set("contatoId", contatoFiltro);
-      if (buscaFiltro.trim()) q.set("busca", buscaFiltro.trim());
-      q.set("limite", String(LIMITE_PAGINA));
-      q.set("pagina", String(pag));
-      return q.toString();
-    },
-    [mes, todosMeses, tipoFiltro, statusFiltro, contaFiltro, catFiltro, contatoFiltro, buscaFiltro],
-  );
-
-  const montarQueryTransferencias = useCallback(() => {
-    const q = new URLSearchParams();
-    if (!todosMeses) {
-      q.set("dataDesde", primeiroDiaDoMes(`${mes}-01`));
-      q.set("dataAte", ultimoDiaDoMes(`${mes}-01`));
-    }
-    if (contaFiltro) q.set("contaId", contaFiltro);
-    return q.toString();
-  }, [mes, todosMeses, contaFiltro]);
-
-  // Carrega listas auxiliares só se o usuário tiver permissão (evita 403 para vinculados parciais).
+  const [carregando, setCarregando] = useState(true);
   useEffect(() => {
+    if (filtro === null) {
+      setDados(null);
+      setErro(null);
+      setCarregando(false);
+      return;
+    }
     let ativo = true;
-    const promessas: Promise<void>[] = [];
-    if (podeVerCats) {
-      promessas.push(
-        api<{ arvore: Categoria[] }>("/categorias").then((c) => {
-          if (ativo) setCats(c.arvore);
-        }),
-      );
-    }
-    if (podeVerContas) {
-      promessas.push(
-        api<{ contas: Conta[] }>("/contas").then((ct) => {
-          if (ativo) setContas(ct.contas);
-        }),
-      );
-    }
-    if (podeVerContatos) {
-      promessas.push(
-        api<{ contatos: Contato[] }>("/contatos").then((cts) => {
-          if (ativo) setContatos(cts.contatos);
-        }),
-      );
-    }
-    void Promise.all(promessas).catch(() => {
-      /* se falhar, a lista de lançamentos ainda carrega */
-    });
-    return () => {
-      ativo = false;
-    };
-  }, [podeVerCats, podeVerContas, podeVerContatos, recarregarSeq]);
-
-  useEffect(() => {
-    let ativo = true;
-    setErro(null);
     setCarregando(true);
-    const pLanc = api<{ lancamentos: Lancamento[]; total: number }>(
-      `/lancamentos?${montarQuery(1)}`,
-    ).then((l) => {
-      if (!ativo) return;
-      setLista(l.lancamentos);
-      setTotal(l.total);
-      setPagina(1);
-    });
-    const pTransf = podeVerTransferencias
-      ? api<{ transferencias: Transferencia[] }>(
-          `/transferencias?${montarQueryTransferencias()}`,
-        ).then((r) => {
-          if (ativo) setTransferencias(r.transferencias);
-        })
-      : Promise.resolve().then(() => {
-          if (ativo) setTransferencias([]);
-        });
-    void Promise.all([pLanc, pTransf])
+    Promise.all(
+      Array.from({ length: paginas }, (_, i) =>
+        api<PaginaLancamentos>(`/lancamentos?${filtro}&limite=${POR_PAGINA}&pagina=${i + 1}`),
+      ),
+    )
+      .then((ps) => {
+        if (!ativo) return;
+        setDados({ ...ps[0]!, lancamentos: ps.flatMap((p) => p.lancamentos) });
+        setErro(null);
+      })
       .catch((e) => {
-        if (ativo) setErro(e instanceof ApiErro ? e.message : "Falha ao carregar");
+        if (ativo) setErro(e instanceof ApiErro ? e.message : "Não foi possível carregar os lançamentos");
       })
       .finally(() => {
         if (ativo) setCarregando(false);
@@ -222,508 +65,414 @@ export function Lancamentos() {
     return () => {
       ativo = false;
     };
-  }, [montarQuery, montarQueryTransferencias, podeVerTransferencias, recarregarSeq]);
+  }, [filtro, paginas, revisao]);
+  return { dados, erro, carregando };
+}
 
-  useEffect(() => {
-    if (!verRecorrencias) return;
-    let ativo = true;
-    api<{ recorrencias: Recorrencia[] }>("/recorrencias")
-      .then((r) => {
-        if (ativo) setRecorrencias(r.recorrencias);
-      })
-      .catch((e) => {
-        if (ativo) setErro(e instanceof ApiErro ? e.message : "Falha ao carregar recorrências");
-      });
-    return () => {
-      ativo = false;
-    };
-  }, [verRecorrencias, recarregarSeq]);
-
-  async function carregarMais() {
-    const prox = pagina + 1;
-    setCarregandoMais(true);
-    try {
-      const r = await api<{ lancamentos: Lancamento[]; total: number }>(
-        `/lancamentos?${montarQuery(prox)}`,
-      );
-      setLista((prev) => [...prev, ...r.lancamentos]);
-      setTotal(r.total);
-      setPagina(prox);
-    } catch (e) {
-      setErro(e instanceof ApiErro ? e.message : "Falha ao carregar mais lançamentos");
-    } finally {
-      setCarregandoMais(false);
-    }
-  }
-
-  const opcoesCat = folhasDaArvore(cats);
-  const nomeCat = (id: string) => {
-    const achar = (ns: Categoria[]): string | undefined => {
-      for (const n of ns) {
-        if (n.id === id) return n.nome;
-        const f = achar(n.filhas);
-        if (f) return f;
-      }
-    };
-    return achar(cats) ?? "";
+function agruparPorDia(lista: Lancamento[], transferencias: Transferencia[]) {
+  const dias = new Map<string, { ls: Lancamento[]; ts: Transferencia[] }>();
+  const dia = (data: string) => {
+    if (!dias.has(data)) dias.set(data, { ls: [], ts: [] });
+    return dias.get(data)!;
   };
-  const nomeConta = (id: string) => contas.find((c) => c.id === id)?.nome ?? "";
-  const nomeContato = (id: string | null) => (id ? (contatos.find((c) => c.id === id)?.nome ?? "") : "");
-  const contatoFiltrado = contatoFiltro ? contatos.find((c) => c.id === contatoFiltro) : null;
-  const temFiltro = Boolean(
-    todosMeses || tipoFiltro || statusFiltro || contaFiltro || catFiltro || contatoFiltro || buscaFiltro,
+  for (const l of lista) dia(l.data).ls.push(l);
+  for (const t of transferencias) dia(t.data).ts.push(t);
+  return [...dias.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([data, d]) => ({ data, ...d }));
+}
+
+export function Lancamentos() {
+  const { permissoes } = useMe();
+  const { cadastros, mes: mesEmFoco, setMes, lancar, transferir, detalharTransferencia } = useAcoes();
+  const { arvore, contas, contatos } = cadastros;
+  const rs = useDinheiro();
+  const [params, setParams] = useSearchParams();
+  const [maisFiltros, setMaisFiltros] = useState(false);
+  const [verRecorrencias, setVerRecorrencias] = useState(false);
+
+  const mesNaUrl = params.get("mes");
+  const mes = mesNaUrl && /^\d{4}-(0[1-9]|1[0-2])$/.test(mesNaUrl) ? mesNaUrl : mesEmFoco;
+  const todosMeses = params.get("periodo") === "todos";
+  const um = (nome: string, validos: string[]) => {
+    const v = params.get(nome) ?? "";
+    return validos.includes(v) ? v : "";
+  };
+  const tipo = um("tipo", ["receita", "despesa", "transferencia"]);
+  const status = um("status", ["realizado", "previsto"]);
+  const contaId = params.get("contaId") ?? "";
+  const categoriaId = params.get("categoriaId") ?? "";
+  const contatoId = params.get("contatoId") ?? "";
+  const busca = params.get("busca") ?? "";
+
+  // Quem chega por um link com mês leva esse mês para as outras telas.
+  useEffect(() => setMes(mes), [mes, setMes]);
+
+  function filtrar(alteracoes: Record<string, string>) {
+    const proximo = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(alteracoes)) {
+      if (v) proximo.set(k, v);
+      else proximo.delete(k);
+    }
+    setParams(proximo, { replace: true });
+  }
+  const limpar = () => filtrar(Object.fromEntries(FILTROS.map((f) => [f, ""])));
+
+  const periodo = new URLSearchParams();
+  if (!todosMeses) {
+    periodo.set("dataDesde", primeiroDiaDoMes(`${mes}-01`));
+    periodo.set("dataAte", ultimoDiaDoMes(`${mes}-01`));
+  }
+  if (contaId) periodo.set("contaId", contaId);
+  const q = new URLSearchParams(periodo);
+  if (tipo) q.set("tipo", tipo);
+  if (status) q.set("status", status);
+  if (categoriaId) q.set("categoriaId", categoriaId);
+  if (contatoId) q.set("contatoId", contatoId);
+  if (busca.trim()) q.set("busca", busca.trim());
+  const filtro = tipo === "transferencia" ? null : q.toString();
+
+  const [aberto, setAberto] = useState({ filtro, paginas: 1 });
+  const paginas = aberto.filtro === filtro ? aberto.paginas : 1;
+  const { dados, erro, carregando } = usePaginas(filtro, paginas);
+
+  const mostraTransferencias =
+    permissoes.contas.ver && (tipo === "transferencia" || (!tipo && !status && !categoriaId && !contatoId));
+  const { dados: transf, erro: erroTransf } = useApi<{ transferencias: Transferencia[] }>(
+    mostraTransferencias ? `/transferencias?${periodo}` : null,
+    "Não foi possível carregar as transferências",
   );
-  const termoBusca = buscaFiltro.trim().toLowerCase();
-  const transferenciasVisiveis =
-    podeVerTransferencias && !tipoFiltro && !statusFiltro && !catFiltro && !contatoFiltro
-      ? transferencias.filter((t) => {
-          if (!termoBusca) return true;
-          return `${t.descricao} ${t.observacao ?? ""}`.toLowerCase().includes(termoBusca);
-        })
-      : [];
-  const temItens = lista.length > 0 || transferenciasVisiveis.length > 0;
+
+  const lista = dados?.lancamentos ?? [];
+  const faltaCarregar = dados !== null && lista.length < dados.total;
+  const termo = busca.trim().toLowerCase();
+  const transferencias = (transf?.transferencias ?? []).filter(
+    (t) =>
+      (!termo || `${t.descricao} ${t.observacao ?? ""}`.toLowerCase().includes(termo)) &&
+      // Enquanto houver página por vir, não mostra transferência mais antiga que o último dia carregado.
+      (!faltaCarregar || t.data >= (lista.at(-1)?.data ?? "")),
+  );
+  const dias = agruparPorDia(lista, transferencias);
+  const temFiltro = FILTROS.some((f) => params.get(f));
+  const carregandoTudo = (carregando && dados === null && filtro !== null) || (mostraTransferencias && !transf && !erroTransf);
+
+  const atual = hojeSP().slice(0, 7);
+  const contato = contatos.find((c) => c.id === contatoId);
+  const contasEmChips = contas.length > 1 && contas.length <= MAX_CONTAS_EM_CHIPS;
+  const doMais = [status === "realizado", categoriaId, contatoId, todosMeses, contaId && !contasEmChips].filter(
+    Boolean,
+  ).length;
+  const nomeConta = (id: string) => contas.find((c) => c.id === id)?.nome ?? "outra conta";
+
+  const chip = (nome: string, ligado: boolean, aoClicar: () => void) => (
+    <button key={nome} type="button" className={`chip${ligado ? " on" : ""}`} aria-pressed={ligado} onClick={aoClicar}>
+      {nome}
+    </button>
+  );
+  /** Liga o tipo, ou desliga se já estava ligado. Tipo e "Previstos" se combinam. */
+  const chipDeTipo = (nome: string, valor: string) =>
+    chip(nome, tipo === valor, () =>
+      filtrar({ tipo: tipo === valor ? "" : valor, ...(valor === "transferencia" ? { status: "" } : {}) }),
+    );
 
   return (
-    <>
-      <div className="pagina-cab">
-        <div>
-          <h1>Lançamentos</h1>
-          {todosMeses ? (
-            <div className="mes-nav">
-              <p className="mes-atual">Todos os meses</p>
-              <button
-                type="button"
-                className="btn-sec btn-chip-mes"
-                onClick={() => atualizarFiltro({ periodo: null })}
-              >
-                Voltar ao mês
-              </button>
-            </div>
-          ) : (
-            <div className="mes-nav">
-              <button
-                type="button"
-                className="btn-sec"
-                aria-label="Mês anterior"
-                onClick={() => atualizarFiltro({ mes: deslocarMes(mes, -1) })}
-              >
-                ‹
-              </button>
-              <p className="mes-atual">{formatarMes(mes)}</p>
-              <button
-                type="button"
-                className="btn-sec"
-                aria-label="Próximo mês"
-                onClick={() => atualizarFiltro({ mes: deslocarMes(mes, 1) })}
-              >
-                ›
-              </button>
+    <div className="pg junta">
+      <div className="cab">
+        <h1>{todosMeses ? "Todos os lançamentos" : `Lançamentos de ${nomeDoMes(mes, atual)}`}</h1>
+        {todosMeses ? (
+          <button type="button" className="sec" onClick={() => filtrar({ periodo: "" })}>
+            Voltar para {nomeDoMes(mes, atual)}
+          </button>
+        ) : (
+          <Regua mes={mes} aoMudar={(m) => filtrar({ mes: m })} contaId={contaId} />
+        )}
+      </div>
+
+      <div className="filtros-pilha" role="search" aria-label="Filtros de lançamentos">
+        <div className="filtros">
+          <CampoBusca valor={busca} aoMudar={(v) => filtrar({ busca: v })} />
+          <div className="filtros rola">
+            {chip("Tudo", !tipo && !status, () => filtrar({ tipo: "", status: "" }))}
+            {chipDeTipo("Saídas", "despesa")}
+            {chipDeTipo("Entradas", "receita")}
+            {chip("Previstos", status === "previsto", () =>
+              filtrar({
+                status: status === "previsto" ? "" : "previsto",
+                ...(tipo === "transferencia" ? { tipo: "" } : {}),
+              }),
+            )}
+            {permissoes.contas.ver ? chipDeTipo("Transferências", "transferencia") : null}
+          </div>
+        </div>
+        <div className="filtros rola">
+          {contasEmChips ? (
+            <>
+              {chip("Todas as contas", !contaId, () => filtrar({ contaId: "" }))}
+              {contas.map((c) => chip(c.nome, contaId === c.id, () => filtrar({ contaId: c.id })))}
+            </>
+          ) : null}
+          <button
+            type="button"
+            className="lk"
+            aria-expanded={maisFiltros}
+            aria-controls="mais-filtros"
+            onClick={() => setMaisFiltros((v) => !v)}
+          >
+            {maisFiltros ? "Menos filtros" : "Mais filtros"}
+            {doMais > 0 ? ` (${doMais})` : ""}
+          </button>
+          {temFiltro ? (
+            <button type="button" className="lk" onClick={limpar}>
+              Limpar filtros
+            </button>
+          ) : null}
+        </div>
+        {maisFiltros ? (
+          <div className="mais-filtros" id="mais-filtros">
+            <Lista
+              rotulo="Período"
+              valor={todosMeses ? "todos" : ""}
+              vazio="Só este mês"
+              opcoes={[{ id: "todos", nome: "Todos os meses" }]}
+              aoMudar={(v) => filtrar({ periodo: v })}
+            />
+            <Lista
+              rotulo="Situação"
+              valor={status}
+              vazio="Todas"
+              opcoes={[
+                { id: "realizado", nome: "Já aconteceu" },
+                { id: "previsto", nome: "Previsto" },
+              ]}
+              aoMudar={(v) => filtrar({ status: v })}
+            />
+            {contas.length > 0 && !contasEmChips ? (
+              <Lista
+                rotulo="Conta"
+                valor={contaId}
+                vazio="Todas"
+                opcoes={contas}
+                aoMudar={(v) => filtrar({ contaId: v })}
+              />
+            ) : null}
+            {arvore.length > 0 ? (
+              <Lista
+                rotulo="Categoria"
+                valor={categoriaId}
+                vazio="Todas"
+                opcoes={categoriasPlanas(arvore).map((c) => ({ id: c.id, nome: c.caminho }))}
+                aoMudar={(v) => filtrar({ categoriaId: v })}
+              />
+            ) : null}
+            {contatos.length > 0 ? (
+              <Lista
+                rotulo="Contato"
+                valor={contatoId}
+                vazio="Todos"
+                opcoes={contatos}
+                aoMudar={(v) => filtrar({ contatoId: v })}
+              />
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      {contato ? <ResumoDoContato c={contato} /> : null}
+
+      <div className="cab">
+        <dl className="totais" aria-live="polite">
+          {dados && filtro !== null ? (
+            <>
+              <div>
+                <dt>Entradas</dt>
+                <dd className="verde">{rs(dados.somas.receitas)}</dd>
+              </div>
+              <div>
+                <dt>Saídas</dt>
+                <dd>{rs(dados.somas.despesas)}</dd>
+              </div>
+            </>
+          ) : null}
+          {carregandoTudo ? null : (
+            <div>
+              <dt>Registros</dt>
+              <dd>{(filtro !== null ? (dados?.total ?? 0) : 0) + transferencias.length}</dd>
             </div>
           )}
-        </div>
-        <div className="filtros">
-          <button
-            type="button"
-            className="btn-sec"
-            aria-expanded={filtrosVisiveis}
-            onClick={() => setMostrarFiltros((v) => !v)}
-          >
-            {qtdFiltros > 0 ? `Filtros (${qtdFiltros})` : "Filtros"}
-          </button>
-          <button
-            type="button"
-            className="btn-sec"
-            aria-expanded={verRecorrencias}
-            onClick={() => setVerRecorrencias((v) => !v)}
-          >
+        </dl>
+        <div className="cab-acoes">
+          <button type="button" className="sec" onClick={() => setVerRecorrencias(true)}>
             Recorrências
           </button>
-          {podeTransferir ? (
-            <button
-              type="button"
-              className="btn-sec"
-              onClick={() => setEditandoTransferencia("nova")}
-            >
+          {podeTransferir(permissoes) ? (
+            <button type="button" className="sec" onClick={() => transferir()}>
               Nova transferência
             </button>
           ) : null}
-          {podeCriar ? (
-            <button type="button" className="btn cab-novo" onClick={() => setEditando("novo")}>
-              Novo lançamento
+        </div>
+      </div>
+
+      <Erro>{erro ?? erroTransf}</Erro>
+      {carregandoTudo ? (
+        <EsqueletoLista linhas={6} rotulo="Carregando lançamentos" />
+      ) : dias.length === 0 ? (
+        erro || erroTransf ? null : temFiltro ? (
+          <EstadoVazio
+            titulo="Nada encontrado com esses filtros"
+            descricao={todosMeses ? undefined : "Pode estar em outro mês."}
+            acao={
+              <div className="acoes">
+                <button type="button" className="sec" onClick={limpar}>
+                  Limpar filtros
+                </button>
+                {todosMeses ? null : (
+                  <button type="button" className="sec" onClick={() => filtrar({ periodo: "todos" })}>
+                    Procurar em todos os meses
+                  </button>
+                )}
+              </div>
+            }
+          />
+        ) : (
+          <EstadoVazio
+            titulo={`Nada lançado em ${nomeDoMes(mes, atual)}`}
+            descricao="O que entrar, sair ou estiver previsto aparece aqui, dia a dia."
+            acao={
+              podeLancar(permissoes) ? (
+                <button type="button" className="btn" onClick={() => lancar()}>
+                  Lançar
+                </button>
+              ) : null
+            }
+          />
+        )
+      ) : (
+        <div>
+          {dias.map((d) => (
+            <section key={d.data} className="livro" aria-label={formatarDiaGrupo(d.data)}>
+              <div className="dd" aria-hidden="true">
+                <b>{Number(d.data.slice(8))}</b>
+                {todosMeses
+                  ? `${mesCurto(d.data.slice(0, 7))} ${d.data.slice(0, 4)}`
+                  : d.data === hojeSP()
+                    ? "hoje"
+                    : semanaCurta(d.data)}
+              </div>
+              <ul className="di">
+                {d.ls.map((l) => (
+                  <li key={l.id}>
+                    <LinhaLancamento l={l} />
+                  </li>
+                ))}
+                {d.ts.map((t) => (
+                  <li key={t.id}>
+                    <button type="button" className="lin" onClick={() => detalharTransferencia(t)}>
+                      <span className="tx">
+                        <b>{t.descricao}</b>
+                        <small>
+                          De {nomeConta(t.contaOrigemId)} para {nomeConta(t.contaDestinoId)}
+                        </small>
+                      </span>
+                      <span className="fim t2">
+                        <Icone nome="transferencia" />
+                        <span className="vl">{rs(t.valor)}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+          {faltaCarregar ? (
+            <button
+              type="button"
+              className="sec"
+              disabled={carregando}
+              onClick={() => setAberto({ filtro, paginas: paginas + 1 })}
+            >
+              {carregando ? "Carregando" : `Carregar mais (${lista.length} de ${dados.total})`}
             </button>
           ) : null}
         </div>
-      </div>
-
-      {verRecorrencias ? (
-        <section className="pn-card rec-painel" aria-label="Recorrências ativas">
-          <div className="pn-titulo">
-            <div>
-              <h2>Recorrências ativas</h2>
-              <p className="pn-subtitulo">
-                Editar pelo lançamento recorrente permite aplicar só neste mês ou no modelo todo
-              </p>
-            </div>
-          </div>
-          {recorrencias.length === 0 ? (
-            <p className="meta">Nenhuma recorrência ativa no momento.</p>
-          ) : (
-            <ul className="lista">
-              {recorrencias.map((r) => (
-                <li key={r.id}>
-                  <strong>{r.descricao}</strong>
-                  <span className="valor">{formatBRL(r.valor)}</span>
-                  <span className="meta">
-                    <span className="pilula">{r.frequencia === "mensal" ? "Mensal" : "Anual"}</span>
-                    {nomeCat(r.categoriaId) ? <span>{nomeCat(r.categoriaId)}</span> : null}
-                    {nomeConta(r.contaId) ? <span>{nomeConta(r.contaId)}</span> : null}
-                    <span>
-                      Início {formatarData(r.inicio)}
-                      {r.fim ? ` · até ${formatarData(r.fim)}` : ""}
-                    </span>
-                  </span>
-                  {permissoes.lancamentos.excluir ? (
-                    <div className="acoes">
-                      <button
-                        type="button"
-                        className="btn-perigo"
-                        onClick={() => setInativarRecorrencia(r)}
-                      >
-                        Inativar
-                      </button>
-                    </div>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      ) : null}
-
-      {filtrosVisiveis ? (
-      <div className="barra-filtros" aria-label="Filtros de lançamentos">
-        <input
-          type="search"
-          aria-label="Buscar por descrição ou observação"
-          placeholder="Buscar descrição ou observação…"
-          value={buscaFiltro}
-          onChange={(e) => atualizarFiltro({ busca: e.target.value || null })}
-        />
-        <select
-          aria-label="Filtrar por tipo"
-          value={tipoFiltro}
-          onChange={(e) => atualizarFiltro({ tipo: e.target.value || null })}
-        >
-          <option value="">Todos os tipos</option>
-          <option value="despesa">Despesas</option>
-          <option value="receita">Receitas</option>
-        </select>
-        <select
-          aria-label="Filtrar por status"
-          value={statusFiltro}
-          onChange={(e) => atualizarFiltro({ status: e.target.value || null })}
-        >
-          <option value="">Realizados e previstos</option>
-          <option value="realizado">Realizados</option>
-          <option value="previsto">Previstos</option>
-        </select>
-        {podeVerContas && contas.length > 0 ? (
-          <select
-            aria-label="Filtrar por conta"
-            value={contaFiltro}
-            onChange={(e) => atualizarFiltro({ contaId: e.target.value || null })}
-          >
-            <option value="">Todas as contas</option>
-            {contas.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nome}
-              </option>
-            ))}
-          </select>
-        ) : null}
-        {podeVerCats && opcoesCat.length > 0 ? (
-          <select
-            aria-label="Filtrar por categoria"
-            value={catFiltro}
-            onChange={(e) => atualizarFiltro({ categoriaId: e.target.value || null })}
-          >
-            <option value="">Todas as categorias</option>
-            {opcoesCat.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nome}
-              </option>
-            ))}
-          </select>
-        ) : null}
-        {podeVerContatos && contatos.length > 0 ? (
-          <select
-            aria-label="Filtrar por contato"
-            value={contatoFiltro}
-            onChange={(e) => atualizarFiltro({ contatoId: e.target.value || null })}
-          >
-            <option value="">Todos os contatos</option>
-            {contatos.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nome}
-              </option>
-            ))}
-          </select>
-        ) : null}
-        {temFiltro ? (
-          <button
-            type="button"
-            className="btn-sec"
-            onClick={() =>
-              atualizarFiltro({
-                periodo: null,
-                tipo: null,
-                status: null,
-                contaId: null,
-                categoriaId: null,
-                contatoId: null,
-                busca: null,
-              })
-            }
-          >
-            Limpar filtros
-          </button>
-        ) : null}
-      </div>
-      ) : null}
-
-      {contatoFiltrado ? (
-        <div className="pn-card resumo-contato-filtro">
-          <div>
-            <strong>{contatoFiltrado.nome}</strong>
-            <span className="meta">
-              {rotuloTipo(contatoFiltrado.papel)} · {contatoFiltrado.tipo.toUpperCase()}
-            </span>
-          </div>
-          <dl className="contato-totais">
-            <div>
-              <dt>Recebido</dt>
-              <dd className={`pn-valor${contatoFiltrado.recebido > 0 ? " receita" : ""}`}>
-                {formatBRL(contatoFiltrado.recebido)}
-              </dd>
-            </div>
-            <div>
-              <dt>Pago</dt>
-              <dd className={`pn-valor${contatoFiltrado.pago > 0 ? " despesa" : ""}`}>
-                {formatBRL(contatoFiltrado.pago)}
-              </dd>
-            </div>
-            <div>
-              <dt>Me deve</dt>
-              <dd className={`pn-valor${contatoFiltrado.aReceber > 0 ? " receita" : ""}`}>
-                {formatBRL(contatoFiltrado.aReceber)}
-              </dd>
-            </div>
-            <div>
-              <dt>Eu devo</dt>
-              <dd className={`pn-valor${contatoFiltrado.aPagar > 0 ? " despesa" : ""}`}>
-                {formatBRL(contatoFiltrado.aPagar)}
-              </dd>
-            </div>
-          </dl>
-        </div>
-      ) : null}
-
-      {erro ? <p className="erro" role="alert">{erro}</p> : null}
-      {editando ? (
-        <FormLancamento
-          inicial={editando === "novo" ? null : editando}
-          tipoPadrao={editando === "novo" && tipoFiltro ? tipoFiltro : undefined}
-          categorias={opcoesCat}
-          contas={contas}
-          contatos={contatos}
-          aoCancelar={() => setEditando(null)}
-          aoSalvo={async () => {
-            setEditando(null);
-            setRecarregarSeq((n) => n + 1);
-          }}
-        />
-      ) : null}
-      {editandoTransferencia ? (
-        <FormTransferencia
-          inicial={editandoTransferencia === "nova" ? null : editandoTransferencia}
-          contas={contas}
-          aoCancelar={() => setEditandoTransferencia(null)}
-          aoSalvo={async () => {
-            setEditandoTransferencia(null);
-            setRecarregarSeq((n) => n + 1);
-          }}
-        />
-      ) : null}
-      {carregando ? (
-        <EsqueletoLista linhas={6} rotulo="Carregando lançamentos" />
-      ) : !temItens ? (
-        <EstadoVazio
-          titulo={
-            temFiltro ? "Nenhum lançamento com esses filtros" : "Nenhum lançamento neste mês"
-          }
-          descricao={
-            temFiltro
-              ? "Ajuste os filtros ou procure em outro período."
-              : "Registre uma entrada ou saída para começar."
-          }
-        />
-      ) : (
-        <>
-          <ul className="lista">
-            {gruposPorDia(lista, transferenciasVisiveis).flatMap((g) => [
-              <li key={`dia-${g.data}`} className="dia-row">
-                {formatarDiaGrupo(g.data)}
-              </li>,
-              ...g.itens.map((item) => {
-                if (item.tipo === "transferencia") {
-                  const t = item.t;
-                  return (
-                    <li key={`transf-${t.id}`} className="caderno transferencia">
-                      <span className="marca-tipo transferencia" aria-hidden="true">
-                        <Icone nome="transferencia" />
-                      </span>
-                      <strong>{t.descricao}</strong>
-                      <span className="valor">{formatBRL(t.valor)}</span>
-                      <span className="meta">
-                        <span className="pilula">Transferência</span>
-                        <span>
-                          {nomeConta(t.contaOrigemId)} → {nomeConta(t.contaDestinoId)}
-                        </span>
-                        {t.observacao ? <span className="obs">· {t.observacao}</span> : null}
-                      </span>
-                      <div className="acoes">
-                        {permissoes.lancamentos.alterar && podeVerContas ? (
-                          <button
-                            type="button"
-                            className="btn-sec"
-                            onClick={() => setEditandoTransferencia(t)}
-                          >
-                            Editar
-                          </button>
-                        ) : null}
-                        {permissoes.lancamentos.excluir ? (
-                          <button
-                            type="button"
-                            className="btn-perigo"
-                            onClick={() => setInativarTransferenciaId(t.id)}
-                          >
-                            Inativar
-                          </button>
-                        ) : null}
-                      </div>
-                    </li>
-                  );
-                }
-                const l = item.l;
-                const cat = nomeCat(l.categoriaId);
-                const cta = nomeConta(l.contaId);
-                const cto = nomeContato(l.contatoId);
-                return (
-                  <li key={l.id} className={`caderno ${l.tipo} ${l.status}`}>
-                    <span className={`marca-tipo ${l.tipo}`} aria-hidden="true">
-                      {l.tipo === "receita" ? "+" : "−"}
-                    </span>
-                    <strong>{l.descricao}</strong>
-                    <span className={`valor ${l.tipo}`}>
-                      {l.tipo === "despesa" ? "−" : "+"}
-                      {formatBRL(l.valor)}
-                    </span>
-                    <span className="meta">
-                      {cat ? <span className={`pilula ${l.tipo}`}>{cat}</span> : null}
-                      {cto ? <span className="pilula">{cto}</span> : null}
-                      {cta ? <span>{cta}</span> : null}
-                      {l.origem === "recorrencia" ? <span>· Recorrente</span> : null}
-                      {l.origem === "parcela" && l.numeroParcela && l.totalParcelas ? (
-                        <span>
-                          · Parcela {l.numeroParcela}/{l.totalParcelas}
-                        </span>
-                      ) : null}
-                      {l.status === "previsto" ? <span>· {rotuloTipo(l.status)}</span> : null}
-                      {l.natureza === "fixa" ? <span>· Fixa</span> : null}
-                      {l.observacao ? <span className="obs">· {l.observacao}</span> : null}
-                    </span>
-                    <div className="acoes">
-                      {permissoes.lancamentos.alterar && podeVerCats && podeVerContas ? (
-                        <button type="button" className="btn-sec" onClick={() => setEditando(l)}>
-                          Editar
-                        </button>
-                      ) : null}
-                      {permissoes.lancamentos.excluir ? (
-                        <button type="button" className="btn-perigo" onClick={() => setInativarId(l.id)}>
-                          Inativar
-                        </button>
-                      ) : null}
-                    </div>
-                  </li>
-                );
-              }),
-            ])}
-          </ul>
-          {lista.length < total ? (
-            <div className="paginacao">
-              <button
-                type="button"
-                className="btn-sec"
-                disabled={carregandoMais}
-                onClick={() => void carregarMais()}
-              >
-                {carregandoMais
-                  ? "Carregando…"
-                  : `Carregar mais (mostrando ${lista.length} de ${total})`}
-              </button>
-            </div>
-          ) : null}
-        </>
       )}
-      {podeCriar ? (
-        <button
-          type="button"
-          className="fab"
-          aria-label="Novo lançamento"
-          onClick={() => setEditando("novo")}
-        >
-          +
-        </button>
-      ) : null}
-      {inativarId ? (
-        <DialogoSenha
-          titulo="Inativar lançamento"
-          aoFechar={() => setInativarId(null)}
-          aoConfirmar={async (senha) => {
-            await api(`/lancamentos/${inativarId}/inativar`, { method: "POST", body: { senha } });
-            setInativarId(null);
-            setRecarregarSeq((n) => n + 1);
-          }}
-        />
-      ) : null}
-      {inativarTransferenciaId ? (
-        <DialogoSenha
-          titulo="Inativar transferência"
-          aoFechar={() => setInativarTransferenciaId(null)}
-          aoConfirmar={async (senha) => {
-            await api(`/transferencias/${inativarTransferenciaId}/inativar`, {
-              method: "POST",
-              body: { senha },
-            });
-            setInativarTransferenciaId(null);
-            setRecarregarSeq((n) => n + 1);
-          }}
-        />
-      ) : null}
-      {inativarRecorrencia ? (
-        <DialogoSenha
-          titulo={`Inativar recorrência de ${inativarRecorrencia.descricao}`}
-          aoFechar={() => setInativarRecorrencia(null)}
-          aoConfirmar={async (senha) => {
-            await api(`/recorrencias/${inativarRecorrencia.id}/inativar`, {
-              method: "POST",
-              body: { senha },
-            });
-            setInativarRecorrencia(null);
-            setRecarregarSeq((n) => n + 1);
-          }}
-        />
-      ) : null}
-    </>
+
+      {verRecorrencias ? <Recorrencias aoFechar={() => setVerRecorrencias(false)} /> : null}
+    </div>
+  );
+}
+
+/** Espera a pessoa parar de digitar antes de buscar. */
+function CampoBusca({ valor, aoMudar }: { valor: string; aoMudar: (v: string) => void }) {
+  const [texto, setTexto] = useState(valor);
+  useEffect(() => setTexto((t) => (t.trim() === valor ? t : valor)), [valor]);
+  useEffect(() => {
+    if (texto.trim() === valor) return;
+    const espera = setTimeout(() => aoMudar(texto.trim()), 250);
+    return () => clearTimeout(espera);
+  }, [texto, valor, aoMudar]);
+  return (
+    <label className="cpbusca">
+      <Icone nome="buscar" />
+      <input
+        type="search"
+        aria-label="Buscar por descrição ou observação"
+        placeholder="Descrição ou observação"
+        maxLength={100}
+        autoComplete="off"
+        value={texto}
+        onChange={(e) => setTexto(e.target.value)}
+      />
+    </label>
+  );
+}
+
+function Lista({
+  rotulo,
+  valor,
+  vazio,
+  opcoes,
+  aoMudar,
+}: {
+  rotulo: string;
+  valor: string;
+  vazio: string;
+  opcoes: { id: string; nome: string }[];
+  aoMudar: (v: string) => void;
+}) {
+  return (
+    <label className="campo">
+      {rotulo}
+      <select value={valor} onChange={(e) => aoMudar(e.target.value)}>
+        <option value="">{vazio}</option>
+        {opcoes.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.nome}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function ResumoDoContato({ c }: { c: Contato }) {
+  const rs = useDinheiro();
+  return (
+    <section className="reg" aria-label={`Resumo de ${c.nome}`}>
+      <span className="tx">
+        <b>{c.nome}</b>
+        <small>{rotuloTipo(c.papel)}, em todos os meses</small>
+      </span>
+      <dl className="contato-valores">
+        {[
+          { nome: "Recebido", valor: c.recebido },
+          { nome: "Pago", valor: c.pago },
+          { nome: "Me deve", valor: c.aReceber },
+          { nome: "Eu devo", valor: c.aPagar },
+        ].map((x) => (
+          <div key={x.nome}>
+            <dt>{x.nome}</dt>
+            <dd>{rs(x.valor)}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

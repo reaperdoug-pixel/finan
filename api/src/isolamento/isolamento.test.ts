@@ -91,6 +91,7 @@ const CATALOGO = [
   "POST /transferencias/:id/inativar",
   "POST /transferencias/:id/reativar",
   "GET /painel",
+  "GET /painel/meses",
   "GET /inativos",
   "GET /admin/inativos",
   "POST /admin/lancamentos/:id/reativar",
@@ -836,6 +837,12 @@ const casos: Caso[] = [
     url: (a) => `/painel?contaId=${a.contaId}`,
     espera: 404,
   },
+  {
+    nome: "GET /painel/meses?contaId=A",
+    metodo: "GET",
+    url: (a) => `/painel/meses?contaId=${a.contaId}`,
+    espera: 404,
+  },
 ];
 
 describe("catálogo fecha todas as rotas", () => {
@@ -910,6 +917,8 @@ describe("isolamento entre titulares", () => {
       "/lancamentos?busca=iso&limite=100",
       "/painel",
       `/painel?mes=${new Date().toISOString().slice(0, 7)}`,
+      "/painel/meses",
+      "/lancamentos?ordem=maiores&limite=100",
       "/inativos",
       "/usuarios",
       "/log?limite=100",

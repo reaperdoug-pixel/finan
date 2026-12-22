@@ -66,6 +66,13 @@ describe("gerarAlertas", () => {
     });
   });
 
+  it("cartão com fatura em aberto não é problema, nem no total nem filtrado por ele", () => {
+    const itens = [{ id: "k", nome: "Azul", tipo: "cartao" as const, saldo: -90000 }];
+    const previstosDoMes = { ...base().previstosDoMes, quantidade: 1, quantidadeDespesas: 1, despesas: 5000 };
+    expect(gerarAlertas(base({ contas: { total: 200000, itens } }))).toEqual([]);
+    expect(gerarAlertas(base({ contaId: "k", contas: { total: 200000, itens }, previstosDoMes }))).toEqual([]);
+  });
+
   it("saldo que não cobre os previstos é crítico", () => {
     const a = gerarAlertas(
       base({

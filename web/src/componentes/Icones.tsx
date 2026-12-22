@@ -1,5 +1,4 @@
 export type NomeIcone =
-  | "painel"
   | "lancamentos"
   | "despesa"
   | "receita"
@@ -21,9 +20,7 @@ export type NomeIcone =
   | "alerta"
   | "mais"
   | "editar"
-  | "cadeado"
   | "fechar"
-  | "info"
   | "copiar"
   | "check"
   | "menu"
@@ -32,12 +29,14 @@ export type NomeIcone =
   | "olho-fechado"
   | "casa"
   | "seta-dir"
-  | "email";
+  | "email"
+  | "somar"
+  | "conversa";
 
 const svg = {
   viewBox: "0 0 24 24",
-  width: 18,
-  height: 18,
+  width: 20,
+  height: 20,
   fill: "none" as const,
   stroke: "currentColor",
   strokeWidth: 1.5,
@@ -46,20 +45,8 @@ const svg = {
   "aria-hidden": true as const,
 };
 
-export function iconeConta(tipo: "carteira" | "banco" | "cartao"): NomeIcone {
-  if (tipo === "banco") return "banco";
-  if (tipo === "cartao") return "cartao";
-  return "contas";
-}
-
 export function Icone({ nome }: { nome: NomeIcone }) {
   switch (nome) {
-    case "painel":
-      return (
-        <svg {...svg}>
-          <path d="M5 20V11M12 20V5M19 20v-6" />
-        </svg>
-      );
     case "lancamentos":
       return (
         <svg {...svg}>
@@ -197,23 +184,10 @@ export function Icone({ nome }: { nome: NomeIcone }) {
           <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" />
         </svg>
       );
-    case "cadeado":
-      return (
-        <svg {...svg}>
-          <rect x="5" y="11" width="14" height="9" rx="2" />
-          <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-        </svg>
-      );
     case "fechar":
       return (
         <svg {...svg}>
           <path d="M6 6l12 12M18 6 6 18" />
-        </svg>
-      );
-    case "info":
-      return (
-        <svg {...svg}>
-          <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3zM18.5 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2z" />
         </svg>
       );
     case "copiar":
@@ -268,6 +242,18 @@ export function Icone({ nome }: { nome: NomeIcone }) {
       return (
         <svg {...svg}>
           <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />
+        </svg>
+      );
+    case "somar":
+      return (
+        <svg {...svg} strokeWidth={2}>
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      );
+    case "conversa":
+      return (
+        <svg {...svg}>
+          <path d="M20.5 11.5a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.6-4.4a8.5 8.5 0 1 1 15.4-4.6zM8.5 10h7M8.5 13.5h4.5" />
         </svg>
       );
     case "seta-dir":

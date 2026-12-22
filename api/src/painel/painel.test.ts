@@ -10,7 +10,8 @@ import {
   type Ambiente,
   type Logado,
 } from "../../test/ajudantes.js";
-import { deslocarMes, type Painel } from "./servico.js";
+import { createDb } from "../db/client.js";
+import { deslocarMes, montarPainel, type MesDaRegua, type Painel } from "./servico.js";
 
 let env: Ambiente;
 
@@ -115,6 +116,7 @@ describe("painel: acesso", () => {
     expect(p.receitasPorCategoria).toBeNull();
     expect(p.contas).toBeNull();
     expect(p.movimentoPorConta).toBeNull();
+    expect(p.saldoDiario).toBeNull();
     expect(r.body).not.toContain(cat.nome);
   });
 });
@@ -143,6 +145,7 @@ describe("painel: isolamento entre titulares", () => {
     expect(p.despesasPorCategoria).toEqual([]);
     expect(p.receitasPorCategoria).toEqual([]);
     expect(p.movimentoPorConta).toEqual([]);
+    expect(p.saldoDiario?.every((d) => d.saldo === 0)).toBe(true);
     expect(p.contas?.itens).toEqual([]);
     expect(p.contas?.total).toBe(0);
     expect(r.body).not.toContain(catA.nome);
@@ -400,6 +403,163 @@ describe("painel: números", () => {
     const p = (await painel(t)).json() as Painel;
     expect(p.mes).toBe(p.hoje.slice(0, 7));
     expect(p.hoje).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe("painel: saldo dia a dia", () => {
+  const em = (t: Logado, mes: string, dia: string, contaId?: string) =>
+    montarPainel(createDb(env.appPool), t.titularId, mes, {
+      verCategorias: true,
+      verContas: true,
+      contaId,
+      agora: new Date(`${dia}T15:00:00Z`),
+    });
+  const saldo = (p: Painel, dia: string) => p.saldoDiario?.find((d) => d.data === dia)?.saldo;
+
+  it("realizado conta no dia; previsto só depois de hoje; atrasado a partir de amanhã; transferência não muda o total", async () => {
+    const t = await entrar(env, { papel: "titular" });
+    const rec = await categoria(t, "receita");
+    const desp = await categoria(t, "despesa");
+    const c1 = await conta(t, 10000);
+    const c2 = await conta(t, 0);
+    await lancar(t, { categoriaId: rec.id, contaId: c1.id, valor: 50000, data: "2026-04-20" });
+    await lancar(t, { categoriaId: desp.id, contaId: c1.id, valor: 7000, data: "2026-05-03" });
+    await lancar(t, { categoriaId: desp.id, contaId: c1.id, valor: 1000, data: "2026-05-02", status: "previsto" });
+    await lancar(t, { categoriaId: desp.id, contaId: c1.id, valor: 200, data: "2026-04-28", status: "previsto" });
+    await lancar(t, { categoriaId: rec.id, contaId: c2.id, valor: 9000, data: "2026-05-25", status: "previsto" });
+    const tr = await chamar(env, t, "POST", "/transferencias", {
+      contaOrigemId: c1.id,
+      contaDestinoId: c2.id,
+      valor: 4000,
+      data: "2026-05-05",
+      descricao: "Reserva",
+    });
+    expect(tr.statusCode, tr.body).toBe(201);
+
+    const p = await em(t, "2026-05", "2026-05-10");
+    expect(p.saldoDiario).toHaveLength(31);
+    expect(saldo(p, "2026-05-01")).toBe(60000);
+    expect(saldo(p, "2026-05-03")).toBe(53000);
+    expect(saldo(p, "2026-05-10")).toBe(53000);
+    expect(saldo(p, "2026-05-10")).toBe(p.contas?.total);
+    expect(saldo(p, "2026-05-11")).toBe(51800);
+    expect(saldo(p, "2026-05-31")).toBe(60800);
+
+    // Uma conta só: a transferência aparece no saldo, no dia dela.
+    const so1 = await em(t, "2026-05", "2026-05-10", c1.id);
+    expect(saldo(so1, "2026-05-04")).toBe(53000);
+    expect(saldo(so1, "2026-05-05")).toBe(49000);
+    expect(p.movimentoPorConta?.find((c) => c.id === c2.id)).toMatchObject({
+      receitas: 0,
+      despesas: 0,
+      transferenciasRecebidas: 4000,
+      transferenciasEnviadas: 0,
+    });
+
+    // Mês passado não mostra previsto; mês futuro parte do saldo projetado.
+    expect(saldo(await em(t, "2026-04", "2026-05-10"), "2026-04-30")).toBe(60000);
+    expect(saldo(await em(t, "2026-06", "2026-05-10"), "2026-06-01")).toBe(60800);
+  });
+
+  it("pago ou transferido com data futura já conta hoje, como no saldo da conta", async () => {
+    const t = await entrar(env, { papel: "titular" });
+    const desp = await categoria(t, "despesa");
+    const c1 = await conta(t, 10000);
+    const c2 = await conta(t, 0);
+    await lancar(t, { categoriaId: desp.id, contaId: c1.id, valor: 3000, data: "2026-05-28" });
+    const tr = await chamar(env, t, "POST", "/transferencias", {
+      contaOrigemId: c1.id,
+      contaDestinoId: c2.id,
+      valor: 1000,
+      data: "2026-05-30",
+      descricao: "Reserva",
+    });
+    expect(tr.statusCode, tr.body).toBe(201);
+    const p = await em(t, "2026-05", "2026-05-10", c1.id);
+    expect(saldo(p, "2026-05-09")).toBe(10000);
+    expect(saldo(p, "2026-05-10")).toBe(6000);
+    expect(saldo(p, "2026-05-10")).toBe(p.contas?.itens.find((c) => c.id === c1.id)?.saldo);
+    expect(saldo(p, "2026-05-31")).toBe(6000);
+  });
+
+  it("mês corrente compara com o anterior até o mesmo dia; outros meses não", async () => {
+    const t = await entrar(env, { papel: "titular" });
+    const raiz = await categoria(t, "despesa");
+    const folha = await categoria(t, "despesa", raiz.id);
+    const c = await conta(t);
+    await lancar(t, { categoriaId: folha.id, contaId: c.id, valor: 300, data: "2026-02-28" });
+    await lancar(t, { categoriaId: folha.id, contaId: c.id, valor: 100, data: "2026-03-10" });
+    await lancar(t, { categoriaId: folha.id, contaId: c.id, valor: 900, data: "2026-03-11" });
+
+    const abril = await em(t, "2026-04", "2026-04-10");
+    expect(abril.anterior.despesas).toBe(1000);
+    expect(abril.anteriorAteODia).toEqual({
+      ate: "2026-03-10",
+      receitas: 0,
+      despesas: 100,
+      despesasPorCategoria: [{ id: raiz.id, valor: 100 }],
+    });
+    // Dia 31 em mês seguinte a fevereiro compara com o dia 28.
+    expect((await em(t, "2026-03", "2026-03-31")).anteriorAteODia).toMatchObject({
+      ate: "2026-02-28",
+      despesas: 300,
+    });
+    expect((await em(t, "2026-03", "2026-04-10")).anteriorAteODia).toBeNull();
+  });
+});
+
+describe("painel: régua de meses", () => {
+  const meses = (q: Logado, qs = "") => chamar(env, q, "GET", `/painel/meses${qs}`);
+
+  it("devolve seis meses com realizado e previsto separados, só do titular", async () => {
+    const t = await entrar(env, { papel: "titular" });
+    const outro = await entrar(env, { papel: "titular" });
+    const rec = await categoria(t, "receita");
+    const desp = await categoria(t, "despesa");
+    const c1 = await conta(t);
+    const c2 = await conta(t);
+    await lancar(t, { categoriaId: rec.id, contaId: c1.id, valor: 5000, data: "2026-07-05" });
+    await lancar(t, { categoriaId: desp.id, contaId: c1.id, valor: 700, data: "2026-12-05", status: "previsto" });
+    await lancar(t, { categoriaId: desp.id, contaId: c2.id, valor: 300, data: "2026-12-31" });
+    await lancar(t, { categoriaId: desp.id, contaId: c2.id, valor: 999, data: "2027-01-01" });
+
+    const r = await meses(t, "?ate=2026-12");
+    expect(r.statusCode, r.body).toBe(200);
+    const lista = r.json().meses as MesDaRegua[];
+    expect(lista.map((m) => m.mes)).toEqual(["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]);
+    expect(lista[0]).toEqual({ mes: "2026-07", receitas: 5000, despesas: 0, receitasPrevistas: 0, despesasPrevistas: 0 });
+    expect(lista[5]).toEqual({ mes: "2026-12", receitas: 0, despesas: 300, receitasPrevistas: 0, despesasPrevistas: 700 });
+
+    const so2 = (await meses(t, `?ate=2026-12&contaId=${c2.id}`)).json().meses as MesDaRegua[];
+    expect(so2[5]).toMatchObject({ despesas: 300, despesasPrevistas: 0 });
+
+    const alheio = (await meses(outro, "?ate=2026-12")).json().meses as MesDaRegua[];
+    expect(alheio.every((m) => m.receitas + m.despesas + m.despesasPrevistas === 0)).toBe(true);
+    expect((await meses(outro, `?contaId=${c1.id}`)).statusCode).toBe(404);
+  });
+
+  it("segue as permissões do painel e recusa mês inválido", async () => {
+    expect((await env.app.inject({ method: "GET", url: "/painel/meses" })).statusCode).toBe(401);
+    const t = await entrar(env, { papel: "titular" });
+    const c = await conta(t);
+    expect((await meses(t, "?ate=2026-13")).statusCode).toBe(400);
+
+    const semLanc = await inserirUsuario(env, {
+      papel: "vinculado",
+      titularId: t.titularId,
+      permissoes: { contas: { ver: true } },
+    });
+    const s1 = { ...(await logar(env, semLanc.email)), id: semLanc.id, titularId: t.titularId };
+    expect((await meses(s1)).statusCode).toBe(403);
+
+    const semContas = await inserirUsuario(env, {
+      papel: "vinculado",
+      titularId: t.titularId,
+      permissoes: { lancamentos: { ver: true } },
+    });
+    const s2 = { ...(await logar(env, semContas.email)), id: semContas.id, titularId: t.titularId };
+    expect((await meses(s2)).statusCode).toBe(200);
+    expect((await meses(s2, `?contaId=${c.id}`)).statusCode).toBe(403);
   });
 });
 

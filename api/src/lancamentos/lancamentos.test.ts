@@ -306,6 +306,46 @@ describe("listar e filtros", () => {
     expect(receitas.every((x) => x.tipo === "receita")).toBe(true);
   });
 
+  it("soma o filtro inteiro (não só a página), ordena e inclui as subcategorias da categoria", async () => {
+    const t = await entrar(env, { papel: "titular" });
+    const { cat, conta } = await folhaEConta(t, "despesa");
+    const filha = await chamar(env, t, "POST", "/categorias", {
+      nome: "Filha",
+      natureza: "variavel",
+      paiId: cat.id,
+    });
+    expect(filha.statusCode, filha.body).toBe(201);
+    const rec = await folhaEConta(t, "receita");
+    const base = { categoriaId: filha.json().id as string, contaId: conta.id };
+    await criar(t, { ...base, valor: 100, data: "2026-11-01", descricao: "a" });
+    await criar(t, { ...base, valor: 900, data: "2026-11-02", descricao: "b" });
+    await criar(t, { ...base, valor: 500, data: "2026-11-03", descricao: "c" });
+    await criar(t, {
+      categoriaId: rec.cat.id,
+      contaId: conta.id,
+      valor: 50,
+      data: "2026-11-04",
+      descricao: "d",
+    });
+    const nomes = async (qs: string) =>
+      ((await listar(t, qs)).json().lancamentos as Lanc[]).map((l) => l.descricao);
+
+    const pagina = (await listar(t, "?limite=1")).json();
+    expect(pagina.total).toBe(4);
+    expect(pagina.somas).toEqual({ receitas: 50, despesas: 1500 });
+    expect(await nomes("?ordem=antigos")).toEqual(["a", "b", "c", "d"]);
+    expect(await nomes("?ordem=maiores")).toEqual(["b", "c", "a", "d"]);
+    expect((await listar(t, "?ordem=outra")).statusCode).toBe(400);
+    // Categoria-mãe traz o que está nas subcategorias.
+    expect(await nomes(`?categoriaId=${cat.id}`)).toEqual(["c", "b", "a"]);
+
+    // Outro titular filtrando pela categoria alheia não recebe nem linha nem soma.
+    const outro = await entrar(env, { papel: "titular" });
+    const alheio = (await listar(outro, `?categoriaId=${cat.id}`)).json();
+    expect(alheio.lancamentos).toEqual([]);
+    expect(alheio.somas).toEqual({ receitas: 0, despesas: 0 });
+  });
+
   it("cada titular vê só os seus; parâmetro inválido 400; sem login 401", async () => {
     const a = await entrar(env, { papel: "titular" });
     const b = await entrar(env, { papel: "titular" });

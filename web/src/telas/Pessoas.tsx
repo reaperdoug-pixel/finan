@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AjudaContato } from "../componentes/Ajuda";
 import { api, ApiErro } from "../api";
 import { DialogoSenha } from "../componentes/DialogoSenha";
-import { EstadoVazio } from "../componentes/Estados";
+import { Erro, EsqueletoLista, EstadoVazio } from "../componentes/Estados";
 import { LinkConvite } from "../componentes/LinkConvite";
 import { useMe } from "../sessao";
 import { Modal } from "../componentes/Modal";
-import { ACOES_TELA as ACOES, limiteAtingido, MODULOS_TELA as MODULOS, textoAbertura, textoAcessos, type AberturaConvite, type UsoAcessos } from "../acessos";
+import { ACOES_TELA as ACOES, limiteAtingido, resumoPermissoes, MODULOS_TELA as MODULOS, textoAbertura, textoAcessos, type AberturaConvite, type UsoAcessos } from "../acessos";
+import { dataHora } from "../titulares";
 import type { Acao, Modulo, Permissoes } from "../tipos";
 
 interface Vinculado {
@@ -64,9 +65,17 @@ export function Pessoas() {
   }, [carregar]);
 
   return (
-    <>
-      <div className="pagina-cab">
-        <h1>Pessoas</h1>
+    <div className="pg junta">
+      <div className="cab">
+        <div>
+          <h1>Pessoas</h1>
+          {limite ? (
+            <p className="meta" aria-live="polite">
+              Acessos liberados: {textoAcessos(limite)}, contando convites pendentes.
+              {limiteAtingido(limite) ? " Limite atingido: peça ao administrador para aumentar." : null}
+            </p>
+          ) : null}
+        </div>
         <button
           type="button"
           className="btn"
@@ -76,16 +85,10 @@ export function Pessoas() {
           Novo convite
         </button>
       </div>
-      {limite ? (
-        <p className="meta" aria-live="polite">
-          Acessos liberados: {textoAcessos(limite)} (vinculados ativos + convites pendentes).
-          {limiteAtingido(limite) ? " Limite atingido: peça ao administrador para aumentar." : null}
-        </p>
-      ) : null}
       {limite && limiteAtingido(limite) ? (
         <AjudaContato texto="Quer liberar mais acessos?" assunto="quero aumentar meu limite de acessos" />
       ) : null}
-      {erro ? <p className="erro" role="alert">{erro}</p> : null}
+      <Erro>{erro}</Erro>
       {link ? <LinkConvite link={link} /> : null}
       {convidando ? (
         <ConviteForm
@@ -97,33 +100,40 @@ export function Pessoas() {
           }}
         />
       ) : null}
-      <h2>Vinculados</h2>
-      {usuarios.length === 0 ? (
+      <section aria-labelledby="vinculados">
+        <div className="tit">
+          <h2 id="vinculados">Quem tem acesso</h2>
+        </div>
+      {!limite ? (
+        erro ? null : <EsqueletoLista rotulo="Carregando pessoas" />
+      ) : usuarios.length === 0 ? (
         <EstadoVazio
           titulo="Ninguém vinculado ainda"
           descricao="Use Novo convite para liberar acesso a alguém do seu espaço."
         />
       ) : (
-        <ul className="lista">
+        <ul className="ls">
           {usuarios.map((u) => (
-            <li key={u.id}>
-              <strong>{u.email}</strong>
-              <span className="meta">{u.ativo ? "Ativo" : "Inativo"}</span>
+            <li key={u.id} className="reg">
+              <span className="tx">
+                <b>{u.email}</b>
+                <small>{u.ativo ? resumoPermissoes(u.permissoes) : "Inativo, sem acesso"}</small>
+              </span>
               <div className="acoes">
                 {u.ativo ? (
                   <>
-                    <button type="button" className="btn-sec" onClick={() => setEditando(u)}>
+                    <button type="button" className="lk" onClick={() => setEditando(u)}>
                       Permissões
                     </button>
                     {/* Redefinir senha é só do admin (a API recusa os demais). */}
                     {usuario.papel === "admin" ? (
-                      <button type="button" className="btn-sec" onClick={() => setRedefinir(u)}>
+                      <button type="button" className="lk" onClick={() => setRedefinir(u)}>
                         Redefinir senha
                       </button>
                     ) : null}
                     <button
                       type="button"
-                      className="btn-perigo"
+                      className="lk verm"
                       onClick={() => setAlvo({ id: u.id, acao: "inativar", email: u.email })}
                     >
                       Inativar
@@ -132,7 +142,7 @@ export function Pessoas() {
                 ) : (
                   <button
                     type="button"
-                    className="btn"
+                    className="lk"
                     onClick={() => setAlvo({ id: u.id, acao: "reativar", email: u.email })}
                   >
                     Reativar
@@ -143,20 +153,25 @@ export function Pessoas() {
           ))}
         </ul>
       )}
+      </section>
       {convites.length ? (
-        <>
-          <h2>Convites pendentes</h2>
-          <ul className="lista">
+        <section aria-labelledby="convites">
+          <div className="tit">
+            <h2 id="convites">Convites pendentes</h2>
+          </div>
+          <ul className="ls">
             {convites.map((c) => (
-              <li key={c.id}>
-                {c.email}
-                <span className="meta">
-                  expira em {new Date(c.expiraEm).toLocaleString("pt-BR")} · {textoAbertura(c)}
+              <li key={c.id} className="reg">
+                <span className="tx">
+                  <b>{c.email}</b>
+                  <small>
+                    Vence em {dataHora(c.expiraEm)}, {textoAbertura(c)}
+                  </small>
                 </span>
               </li>
             ))}
           </ul>
-        </>
+        </section>
       ) : null}
       {editando ? (
         <FormPermissoes
@@ -184,6 +199,10 @@ export function Pessoas() {
       ) : null}
       {alvo ? (
         <DialogoSenha
+          perigo={alvo.acao === "inativar"}
+          explicacao={
+            alvo.acao === "inativar" ? "A pessoa perde o acesso na hora. O que ela lançou continua." : undefined
+          }
           titulo={`${alvo.acao === "inativar" ? "Inativar" : "Reativar"} ${alvo.email}`}
           aoFechar={() => setAlvo(null)}
           aoConfirmar={async (senha) => {
@@ -193,7 +212,7 @@ export function Pessoas() {
           }}
         />
       ) : null}
-    </>
+    </div>
   );
 }
 
@@ -237,7 +256,6 @@ function ConviteForm({
   return (
     <Modal
       titulo="Convidar vinculado"
-      icone="mais"
       rotuloSalvar="Gerar convite"
       dica="O link aparece uma vez; quem recebe define a senha dele."
       erro={erro}
@@ -250,7 +268,7 @@ function ConviteForm({
       </label>
       <label>
         Sua senha
-        <input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
+        <input type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
       </label>
       <GradePermissoes valor={perms} onChange={marcar} />
     </Modal>
@@ -296,7 +314,7 @@ function FormPermissoes({
   return (
     <Modal
       titulo="Permissões"
-      icone="cadeado"
+      rotuloSalvar="Salvar permissões"
       erro={erro}
       aoEnviar={(e) => void enviar(e)}
       aoFechar={aoFechar}
@@ -305,7 +323,7 @@ function FormPermissoes({
       <GradePermissoes valor={perms} onChange={marcar} />
       <label>
         Sua senha
-        <input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
+        <input type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
       </label>
     </Modal>
   );
@@ -319,9 +337,9 @@ function GradePermissoes({
   onChange: (m: Modulo, a: Acao, v: boolean) => void;
 }) {
   return (
-    <div className="grade-perm">
+    <div className="grade-perm" role="group" aria-label="Permissões">
       {MODULOS.map((m) => (
-        <div key={m.id} className="linha-perm">
+        <div key={m.id} className="linha-perm" role="group" aria-label={m.nome}>
           <span className="mod">{m.nome}</span>
           {ACOES.filter((a) => (m.id === "log" ? a.id === "ver" : true)).map((a) => (
             <label key={a.id} className="checar">

@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  baseDeComparacao,
   calcularFolego,
-  destaqueDeCategorias,
   diasDoFolegoExibidos,
-  estadoDoResultado,
-  fracaoDoArco,
   LIMITE_FOLEGO_DIAS,
+  maiorSubida,
   statusDoFolego,
 } from "./painel-insights";
 import type { Painel } from "./tipos";
@@ -90,45 +89,6 @@ describe("calcularFolego", () => {
   });
 });
 
-describe("destaqueDeCategorias", () => {
-  const cat = (id: string, nome: string, valor: number, anterior: number) => ({
-    id,
-    nome,
-    valor,
-    anterior,
-  });
-
-  it("soma as duas maiores e aponta a maior alta", () => {
-    const t = destaqueDeCategorias(
-      base({
-        despesasPorCategoria: [
-          cat("1", "Moradia", 250000, 240000),
-          cat("2", "Mercado", 160000, 120000),
-          cat("3", "Lazer", 40000, 39000),
-        ],
-      }),
-    );
-    // (250000+160000) / 450000 = 91%
-    expect(t).toBe(
-      "Moradia e Mercado juntos são 91% das despesas de novembro. Mercado foi a maior alta em relação a outubro.",
-    );
-  });
-
-  it("sem alta relevante, só a primeira frase", () => {
-    const t = destaqueDeCategorias(
-      base({
-        despesasPorCategoria: [cat("1", "A", 100000, 100000), cat("2", "B", 100000, 99000)],
-      }),
-    );
-    expect(t).toBe("A e B juntos são 100% das despesas de novembro.");
-  });
-
-  it("menos de duas categorias, ou sem permissão, não gera frase", () => {
-    expect(destaqueDeCategorias(base({ despesasPorCategoria: [cat("1", "A", 100, 0)] }))).toBeNull();
-    expect(destaqueDeCategorias(base({ despesasPorCategoria: null }))).toBeNull();
-  });
-});
-
 describe("statusDoFolego", () => {
   it.each([
     [0, "critico"],
@@ -144,24 +104,6 @@ describe("statusDoFolego", () => {
   });
 });
 
-describe("fracaoDoArco", () => {
-  it.each([
-    [0, 0],
-    [6, 6 / 30],
-    [7, 7 / 30],
-    [14, 14 / 30],
-    [15, 0.5],
-    [30, 1],
-    [365, 1],
-    [1000, 1],
-  ])("%i dias → %s", (dias, fracao) => {
-    expect(fracaoDoArco(dias)).toBeCloseTo(fracao, 10);
-  });
-  it("nunca fica negativa", () => {
-    expect(fracaoDoArco(-5)).toBe(0);
-  });
-});
-
 describe("diasDoFolegoExibidos", () => {
   it("mostra o número até 365 e 365+ acima disso", () => {
     expect(diasDoFolegoExibidos(0)).toBe("0");
@@ -171,10 +113,59 @@ describe("diasDoFolegoExibidos", () => {
   });
 });
 
-describe("estadoDoResultado", () => {
-  it("superávit, déficit ou equilíbrio conforme o sinal em centavos", () => {
-    expect(estadoDoResultado(1)).toBe("superavit");
-    expect(estadoDoResultado(-1)).toBe("deficit");
-    expect(estadoDoResultado(0)).toBe("equilibrio");
+describe("baseDeComparacao", () => {
+  const ateODia = {
+    ate: "2026-10-13",
+    receitas: 0,
+    despesas: 200000,
+    despesasPorCategoria: [{ id: "m", valor: 40000 }],
+  };
+
+  it("no mês corrente, compara com o mesmo pedaço do mês anterior, não com ele inteiro", () => {
+    const b = baseDeComparacao(base({ anteriorAteODia: ateODia }));
+    expect(b).toEqual({ despesas: 200000, porCategoria: new Map([["m", 40000]]), ate: "2026-10-13" });
+  });
+
+  it("no mês passado, compara com o mês anterior inteiro", () => {
+    const b = baseDeComparacao(base({ mes: "2026-10", anterior: { mes: "2026-09", receitas: 0, despesas: 9000 } }));
+    expect(b?.despesas).toBe(9000);
+    expect(b?.ate).toBeNull();
+  });
+
+  it("sem gasto para comparar ou em mês futuro, não inventa comparação", () => {
+    expect(baseDeComparacao(base({ anteriorAteODia: { ...ateODia, despesas: 0 } }))).toBeNull();
+    expect(baseDeComparacao(base({ anteriorAteODia: null }))).toBeNull();
+    expect(baseDeComparacao(base({ mes: "2026-12", anteriorAteODia: null }))).toBeNull();
+  });
+});
+
+describe("maiorSubida", () => {
+  const com = (...valores: [string, number, number][]) =>
+    base({
+      anteriorAteODia: {
+        ate: "2026-10-13",
+        receitas: 0,
+        despesas: 1,
+        despesasPorCategoria: valores.map(([id, , antes]) => ({ id, valor: antes })),
+      },
+      despesasPorCategoria: valores.map(([id, valor]) => ({ id, nome: id, valor, anterior: 0 })),
+    });
+  const subida = (p: Painel) => maiorSubida(p, baseDeComparacao(p));
+
+  it("aponta a categoria que mais subiu em reais", () => {
+    expect(subida(com(["Mercado", 90000, 60000], ["Lazer", 50000, 10000]))).toEqual({ nome: "Lazer", valor: 40000 });
+  });
+
+  it("abaixo de R$ 50 é ruído", () => {
+    expect(subida(com(["Mercado", 14999, 10000]))).toBeNull();
+    expect(subida(com(["Mercado", 15000, 10000]))?.valor).toBe(5000);
+  });
+
+  it("sem permissão para ver categorias, não diz nada", () => {
+    const p = base({
+      anteriorAteODia: { ate: "2026-10-13", receitas: 0, despesas: 1, despesasPorCategoria: null },
+      despesasPorCategoria: null,
+    });
+    expect(subida(p)).toBeNull();
   });
 });

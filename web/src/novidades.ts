@@ -28,6 +28,22 @@ export const ROTULO_TIPO: Record<TipoNovidade, string> = {
 
 export const NOVIDADES: VersaoNovidades[] = [
   {
+    versao: "2.0.0",
+    data: "2026-12-22",
+    resumo: "O app inteiro de cara nova, a começar por uma pergunta: quanto sobra neste mês?",
+    itens: [
+      { tipo: "novo", texto: "O Início mostra quanto deve sobrar no mês, já contando o que ainda vai entrar e sair." },
+      { tipo: "novo", texto: "Saldo dia a dia: veja como o dinheiro em conta andou no mês e para onde ele vai até o fim." },
+      { tipo: "novo", texto: "Troque de mês pela régua no alto da tela, que já mostra se cada mês sobrou ou faltou." },
+      { tipo: "novo", texto: "Marque como pago ou recebido direto do Início, com um toque. Errou? Dá para desfazer." },
+      { tipo: "novo", texto: "Pagar fatura: na tela Contas, o cartão já abre a transferência com o valor preenchido." },
+      { tipo: "melhoria", texto: "Lançar ficou mais rápido: o botão está em todas as telas e o valor vem primeiro." },
+      { tipo: "melhoria", texto: "Em Lançamentos, as entradas e saídas somam tudo o que você filtrou." },
+      { tipo: "melhoria", texto: "As Análises comparam com o mesmo período do mês anterior, e não com o mês inteiro." },
+      { tipo: "melhoria", texto: "Fatura de cartão em aberto não aparece mais como conta no negativo." },
+    ],
+  },
+  {
     versao: "1.2.0",
     data: "2026-12-15",
     resumo: "Planejamento do mês: orçamento, contas que se repetem, parcelas e transferências.",

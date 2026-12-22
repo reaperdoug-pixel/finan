@@ -1,160 +1,129 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, ApiErro } from "../api";
 import { AjudaContato } from "../componentes/Ajuda";
-import { AssinaturaDegeHub } from "../componentes/AssinaturaDegeHub";
-import { MarcaFinan, NomeFinan } from "../componentes/MarcaFinan";
+import { Entrada } from "../componentes/Entrada";
+import { Erro } from "../componentes/Estados";
 
-export function Convite() {
-  const { token = "" } = useParams();
-  const [info, setInfo] = useState<{ email: string; nomeTitular: string } | null>(null);
+/** Quem abriu o link define uma senha: serve para o convite e para a nova senha. */
+function DefinirSenha<T>({
+  caminho,
+  envio,
+  titulo,
+  invalido,
+  falha,
+  rotuloSenha,
+  rotuloBotao,
+  assunto,
+  subtitulo,
+  pronto,
+}: {
+  caminho: string;
+  envio: string;
+  titulo: string;
+  invalido: string;
+  falha: string;
+  rotuloSenha: string;
+  rotuloBotao: string;
+  assunto: string;
+  subtitulo: (info: T) => ReactNode;
+  pronto: string;
+}) {
+  const [info, setInfo] = useState<T | null>(null);
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
+  const [enviando, setEnviando] = useState(false);
 
   useEffect(() => {
-    api<{ email: string; nomeTitular: string }>(`/convites/${token}`)
+    api<T>(caminho)
       .then(setInfo)
-      .catch((e) => setErro(e instanceof ApiErro ? e.message : "Convite inválido"));
-  }, [token]);
+      .catch((e) => setErro(e instanceof ApiErro ? e.message : invalido));
+  }, [caminho, invalido]);
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
     setErro(null);
+    setEnviando(true);
     try {
-      await api(`/convites/${token}/aceitar`, { method: "POST", body: { senha } });
+      await api(envio, { method: "POST", body: { senha } });
       setOk(true);
     } catch (err) {
-      setErro(err instanceof ApiErro ? err.message : "Não foi possível cadastrar");
+      setErro(err instanceof ApiErro ? err.message : falha);
+    } finally {
+      setEnviando(false);
     }
   }
 
+  if (ok) {
+    return (
+      <Entrada titulo={pronto} subtitulo="Agora é só entrar com o seu e-mail e a senha que você escolheu.">
+        <Link to="/login" className="btn v g">
+          Entrar
+        </Link>
+      </Entrada>
+    );
+  }
   return (
-    <div className="login">
-      <div className="login-coluna">
-        <header className="login-topo">
-          <h1 className="marca">
-            <MarcaFinan tamanho={44} />
-            <NomeFinan altura={31} />
-          </h1>
-          <p className="login-lema">Controle de receitas, despesas e contas</p>
-        </header>
-        <form className="caixa" onSubmit={(e) => void enviar(e)}>
-          <h2>Convite</h2>
-          {ok ? (
-            <p>
-              Conta criada. <Link to="/login">Entrar</Link>
-            </p>
-          ) : (
-            <>
-              {info ? (
-                <p className="meta">
-                  {info.email} · {info.nomeTitular}
-                </p>
-              ) : null}
-              <label>
-                Escolha uma senha
-                <input
-                  type="password"
-                  autoComplete="new-password"
-                  value={senha}
-                  onChange={(e) => setSenha(e.target.value)}
-                  minLength={10}
-                  required
-                />
-              </label>
-              {erro ? <p className="erro" role="alert">{erro}</p> : null}
-              <button type="submit" className="btn" disabled={!info}>
-                Criar conta
-              </button>
-
-            </>
-          )}
-        </form>
-        {!ok ? (
-          <AjudaContato
-            cartao
-            texto={erro ? "O link não funcionou?" : "Precisa de ajuda com seu acesso?"}
-            assunto="problema com o link do convite"
+    <Entrada titulo={titulo} subtitulo={info ? subtitulo(info) : null}>
+      <form onSubmit={(e) => void enviar(e)}>
+        <label className="campo">
+          {rotuloSenha}
+          <input
+            type="password"
+            autoComplete="new-password"
+            value={senha}
+            onChange={(e) => setSenha(e.target.value)}
+            minLength={10}
+            required
           />
-        ) : null}
-        <AssinaturaDegeHub className="assinatura-publica" />
-      </div>
-    </div>
+          <span className="meta">Pelo menos 10 caracteres.</span>
+        </label>
+        <Erro>{erro}</Erro>
+        <button type="submit" className="btn v g" disabled={!info || enviando}>
+          {rotuloBotao}
+        </button>
+      </form>
+      <AjudaContato
+        texto={erro ? "O link não funcionou?" : "Precisa de ajuda com seu acesso?"}
+        assunto={assunto}
+      />
+    </Entrada>
+  );
+}
+
+export function Convite() {
+  const { token = "" } = useParams();
+  return (
+    <DefinirSenha<{ email: string; nomeTitular: string }>
+      caminho={`/convites/${token}`}
+      envio={`/convites/${token}/aceitar`}
+      titulo="Você foi convidado para o finan."
+      invalido="Convite inválido"
+      falha="Não foi possível cadastrar"
+      rotuloSenha="Escolha uma senha"
+      rotuloBotao="Criar conta"
+      assunto="problema com o link do convite"
+      subtitulo={(i) => `Espaço ${i.nomeTitular}, com o e-mail ${i.email}`}
+      pronto="Conta criada."
+    />
   );
 }
 
 export function Redefinicao() {
   const { token = "" } = useParams();
-  const [info, setInfo] = useState<{ email: string } | null>(null);
-  const [senha, setSenha] = useState("");
-  const [erro, setErro] = useState<string | null>(null);
-  const [ok, setOk] = useState(false);
-
-  useEffect(() => {
-    api<{ email: string }>(`/redefinicao/${token}`)
-      .then(setInfo)
-      .catch((e) => setErro(e instanceof ApiErro ? e.message : "Link inválido"));
-  }, [token]);
-
-  async function enviar(e: FormEvent) {
-    e.preventDefault();
-    setErro(null);
-    try {
-      await api(`/redefinicao/${token}`, { method: "POST", body: { senha } });
-      setOk(true);
-    } catch (err) {
-      setErro(err instanceof ApiErro ? err.message : "Não foi possível redefinir");
-    }
-  }
-
   return (
-    <div className="login">
-      <div className="login-coluna">
-        <header className="login-topo">
-          <h1 className="marca">
-            <MarcaFinan tamanho={44} />
-            <NomeFinan altura={31} />
-          </h1>
-          <p className="login-lema">Controle de receitas, despesas e contas</p>
-        </header>
-        <form className="caixa" onSubmit={(e) => void enviar(e)}>
-          <h2>Nova senha</h2>
-          {ok ? (
-            <p>
-              Senha definida. <Link to="/login">Entrar</Link>
-            </p>
-          ) : (
-            <>
-              {info ? <p className="meta">{info.email}</p> : null}
-              <label>
-                Nova senha
-                <input
-                  type="password"
-                  autoComplete="new-password"
-                  value={senha}
-                  onChange={(e) => setSenha(e.target.value)}
-                  minLength={10}
-                  required
-                />
-              </label>
-              {erro ? <p className="erro" role="alert">{erro}</p> : null}
-              <button type="submit" className="btn" disabled={!info}>
-                Salvar senha
-              </button>
-
-            </>
-          )}
-        </form>
-        {!ok ? (
-          <AjudaContato
-            cartao
-            texto={erro ? "O link não funcionou?" : "Precisa de ajuda com seu acesso?"}
-            assunto="problema com o link de nova senha"
-          />
-        ) : null}
-        <AssinaturaDegeHub className="assinatura-publica" />
-      </div>
-    </div>
+    <DefinirSenha<{ email: string }>
+      caminho={`/redefinicao/${token}`}
+      envio={`/redefinicao/${token}`}
+      titulo="Escolha uma nova senha."
+      invalido="Link inválido"
+      falha="Não foi possível redefinir"
+      rotuloSenha="Nova senha"
+      rotuloBotao="Salvar senha"
+      assunto="problema com o link de nova senha"
+      subtitulo={(i) => i.email}
+      pronto="Senha definida."
+    />
   );
 }

@@ -34,7 +34,7 @@ export function LinkConvite({ link }: { link: string }) {
         <span>Entregue este link uma vez: </span>
         <code>{link}</code>
       </div>
-      <button type="button" className="btn-sec btn-copiar" onClick={() => void copiar()}>
+      <button type="button" className="sec" onClick={() => void copiar()}>
         <Icone nome={copiado ? "check" : "copiar"} />
         {copiado ? "Copiado" : "Copiar link"}
       </button>

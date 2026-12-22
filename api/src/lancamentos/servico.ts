@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, count, desc, eq, gte, ilike, lte, or, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, lte, or, sql, type SQL } from "drizzle-orm";
 import { camposInativacao, camposReativacao } from "../ciclo-de-vida.js";
 import { adicionarMeses } from "../datas.js";
 import type { Db } from "../db/client.js";
@@ -174,6 +174,21 @@ async function exigirContatoAtivo(tx: Tx, titularId: string, contatoId: string) 
   return c;
 }
 
+export type OrdemLancamentos = "recentes" | "antigos" | "maiores";
+
+/** A categoria e tudo o que está abaixo dela, sempre dentro do titular. */
+async function comDescendentes(db: Db, titularId: string, id: string): Promise<string[]> {
+  const todas = await db
+    .select({ id: categoria.id, paiId: categoria.paiId })
+    .from(categoria)
+    .where(eq(categoria.titularId, titularId));
+  const ids = [id];
+  for (let i = 0; i < ids.length; i++) {
+    for (const c of todas) if (c.paiId === ids[i] && !ids.includes(c.id)) ids.push(c.id);
+  }
+  return ids;
+}
+
 export interface FiltroLancamentos {
   incluirInativos: boolean;
   categoriaId?: string;
@@ -184,6 +199,7 @@ export interface FiltroLancamentos {
   dataDesde?: string;
   dataAte?: string;
   busca?: string;
+  ordem?: OrdemLancamentos;
   limite: number;
   pagina: number;
 }
@@ -196,10 +212,21 @@ export async function listarLancamentos(
   db: Db,
   titularId: string,
   f: FiltroLancamentos,
-): Promise<{ lancamentos: LancamentoPublico[]; total: number; pagina: number; limite: number }> {
+): Promise<{
+  lancamentos: LancamentoPublico[];
+  total: number;
+  /** Somas de tudo o que o filtro encontra, não só da página. */
+  somas: { receitas: number; despesas: number };
+  pagina: number;
+  limite: number;
+}> {
   const condicoes: SQL[] = [eq(lancamento.titularId, titularId)];
   if (!f.incluirInativos) condicoes.push(eq(lancamento.ativo, true));
-  if (f.categoriaId) condicoes.push(eq(lancamento.categoriaId, f.categoriaId));
+  if (f.categoriaId) {
+    condicoes.push(
+      inArray(lancamento.categoriaId, await comDescendentes(db, titularId, f.categoriaId)),
+    );
+  }
   if (f.contaId) condicoes.push(eq(lancamento.contaId, f.contaId));
   if (f.contatoId) condicoes.push(eq(lancamento.contatoId, f.contatoId));
   if (f.tipo) condicoes.push(eq(lancamento.tipo, f.tipo));
@@ -212,19 +239,30 @@ export async function listarLancamentos(
   }
   const where = and(...condicoes);
 
-  const [tot] = await db.select({ n: count() }).from(lancamento).where(where);
+  const porTipo = await db
+    .select({ tipo: lancamento.tipo, n: count(), soma: sql<string>`sum(${lancamento.valor})` })
+    .from(lancamento)
+    .where(where)
+    .groupBy(lancamento.tipo);
+  const soma = (tipo: TipoLancamento) => Number(porTipo.find((l) => l.tipo === tipo)?.soma ?? 0);
+  // No mesmo dia, o mais recente primeiro; o id só desempata (é aleatório).
+  const ordens: Record<OrdemLancamentos, SQL[]> = {
+    recentes: [desc(lancamento.data), desc(lancamento.criadoEm), desc(lancamento.id)],
+    antigos: [asc(lancamento.data), asc(lancamento.criadoEm), asc(lancamento.id)],
+    maiores: [desc(lancamento.valor), desc(lancamento.data), desc(lancamento.id)],
+  };
   const linhas = await db
     .select()
     .from(lancamento)
     .where(where)
-    // No mesmo dia, o mais recente primeiro; o id só desempata (é aleatório).
-    .orderBy(desc(lancamento.data), desc(lancamento.criadoEm), desc(lancamento.id))
+    .orderBy(...ordens[f.ordem ?? "recentes"])
     .limit(f.limite)
     .offset((f.pagina - 1) * f.limite);
 
   return {
     lancamentos: linhas.map(paraPublico),
-    total: Number(tot?.n ?? 0),
+    total: porTipo.reduce((t, l) => t + l.n, 0),
+    somas: { receitas: soma("receita"), despesas: soma("despesa") },
     pagina: f.pagina,
     limite: f.limite,
   };

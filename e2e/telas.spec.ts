@@ -1,27 +1,26 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { VERSAO_APP } from "../shared/src/versao";
-import { E2E_SENHA } from "./credenciais";
-import { entrar } from "./helpers";
+import {
+  confirmarComSenha,
+  criarCategoriaRaiz,
+  criarConta,
+  criarLancamento,
+  dialogo,
+  entrar,
+  esperarInicio,
+  irPara,
+  linhaDeLancamento,
+  pedirInativacaoDoLancamento,
+} from "./helpers";
 
 /**
  * Fluxos das telas que ainda não tinham e2e: categorias e subcategorias, contatos, busca,
- * painel e análises por conta, ordem de inativação e senha na inativação.
+ * início e análises por conta, ordem de inativação e senha na inativação.
  *
  * Cada teste cria os próprios dados com nomes únicos (sufixo por teste), então nenhum depende
  * de outro nem de execuções anteriores. O titular de e2e é compartilhado e acumula dados: por
  * isso as telas com muitas linhas são sempre lidas pelo nome único (busca ou filtro).
  */
-
-/** Seções que no celular ficam fora da barra inferior, atrás do botão "Mais seções". */
-const NO_MENU_MAIS = new Set([
-  "Contatos",
-  "Análises",
-  "Log",
-  "Despesas",
-  "Receitas",
-  "Pessoas",
-  "Novidades",
-]);
 
 function sufixoUnico(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -29,133 +28,30 @@ function sufixoUnico(): string {
 
 const reais = (valor: string) => new RegExp(`R\\$\\s*${valor.replace(".", "\\.")}`);
 
-async function irPara(page: Page, secao: string): Promise<void> {
-  if (NO_MENU_MAIS.has(secao)) {
-    await page.getByRole("button", { name: "Mais seções" }).click();
-    await page
-      .getByRole("navigation", { name: "Mais seções" })
-      .getByRole("link", { name: secao, exact: true })
-      .click();
-  } else {
-    await page.getByRole("link", { name: secao, exact: true }).click();
-  }
-  await expect(page.getByRole("heading", { level: 1, name: secao })).toBeVisible();
-}
-
-function dialogo(page: Page): Locator {
-  return page.getByRole("dialog");
-}
-
-/**
- * Preenche a senha no diálogo de confirmação e confirma. Por padrão espera o diálogo fechar
- * (operação aceita); com `recusada`, o diálogo fica aberto mostrando o motivo.
- */
-async function confirmarComSenha(
-  page: Page,
-  o: { senha?: string; recusada?: boolean } = {},
-): Promise<void> {
-  await dialogo(page).getByLabel("Senha", { exact: true }).fill(o.senha ?? E2E_SENHA);
-  await dialogo(page).getByRole("button", { name: "Confirmar" }).click();
-  if (!o.recusada) await expect(dialogo(page)).toHaveCount(0);
-}
-
-/**
- * Linha da árvore de categorias. A linha da mãe contém as filhas, então pega o `li` mais interno
- * com o nome e, dentro dele, o primeiro botão (o da própria categoria, antes das filhas).
- */
-function botaoDaCategoria(page: Page, nome: string, botao: string): Locator {
-  return page
-    .getByRole("listitem")
-    .filter({ has: page.getByText(nome, { exact: true }) })
-    .last()
-    .getByRole("button", { name: botao, exact: true })
-    .first();
-}
-
-async function criarCategoriaRaiz(page: Page, nome: string, tipo: "despesa" | "receita") {
-  await irPara(page, "Categorias");
-  await page.getByRole("button", { name: "Nova categoria raiz" }).click();
-  await expect(dialogo(page).getByRole("heading", { name: "Nova categoria" })).toBeVisible();
-  await dialogo(page).getByLabel("Nome").fill(nome);
-  await dialogo(page).getByLabel("Tipo").selectOption(tipo);
-  await dialogo(page).getByRole("button", { name: "Salvar" }).click();
-  await expect(dialogo(page)).toHaveCount(0);
-  await expect(page.getByText(nome, { exact: true })).toBeVisible();
-}
+/** Cada ação da árvore diz de qual categoria é: "Inativar Casa", "Subcategoria de Casa". */
+const botaoDaCategoria = (page: Page, nome: string, acao: "Subcategoria de" | "Editar" | "Inativar"): Locator =>
+  page.getByRole("button", { name: `${acao} ${nome}`, exact: true });
 
 async function criarSubcategoria(page: Page, mae: string, nome: string) {
-  await botaoDaCategoria(page, mae, "Subcategoria").click();
-  await expect(dialogo(page).getByRole("heading", { name: "Nova subcategoria" })).toBeVisible();
-  await expect(dialogo(page).getByText(`Filha de ${mae}`)).toBeVisible();
+  await botaoDaCategoria(page, mae, "Subcategoria de").click();
+  await expect(dialogo(page).getByRole("heading", { name: `Nova subcategoria de ${mae}` })).toBeVisible();
   await dialogo(page).getByLabel("Nome").fill(nome);
-  await dialogo(page).getByRole("button", { name: "Salvar" }).click();
+  await dialogo(page).getByRole("button", { name: "Criar categoria" }).click();
   await expect(dialogo(page)).toHaveCount(0);
-  await expect(page.getByText(nome, { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText(nome, { exact: true })).toBeVisible();
 }
 
-async function criarConta(page: Page, nome: string, saldoInicial = "0,00") {
-  await irPara(page, "Contas");
-  await page.getByRole("button", { name: "Nova conta" }).click();
-  await dialogo(page).getByLabel("Nome").fill(nome);
-  await dialogo(page).getByLabel("Tipo").selectOption("banco");
-  await dialogo(page).getByLabel("Saldo inicial").fill(saldoInicial);
-  await dialogo(page).getByRole("button", { name: "Salvar" }).click();
-  await expect(dialogo(page)).toHaveCount(0);
-  await expect(page.getByText(nome, { exact: true })).toBeVisible();
-}
+const caixaDeBusca = (page: Page): Locator =>
+  page.getByRole("searchbox", { name: "Buscar por descrição ou observação" });
 
-/** Preenche o formulário de lançamento já aberto e salva. */
-async function preencherLancamento(
-  page: Page,
-  l: {
-    descricao: string;
-    valor: string;
-    categoria: string;
-    conta: string;
-    status?: "realizado" | "previsto";
-    contato?: string;
-    observacao?: string;
-  },
-) {
-  const d = dialogo(page);
-  await d.getByLabel("Descrição").fill(l.descricao);
-  await d.getByLabel("Valor").fill(l.valor);
-  await d.getByLabel("Categoria").selectOption({ label: l.categoria });
-  await d.getByLabel("Conta").selectOption({ label: l.conta });
-  if (l.status) await d.getByLabel("Status").selectOption(l.status);
-  if (l.contato) await d.getByLabel("Cliente ou fornecedor (opcional)").selectOption({ label: l.contato });
-  if (l.observacao) await d.getByLabel("Observação (opcional)").fill(l.observacao);
-  await d.getByRole("button", { name: "Salvar" }).click();
-  await expect(d).toHaveCount(0);
-}
-
-async function criarLancamento(page: Page, l: Parameters<typeof preencherLancamento>[1]) {
-  await irPara(page, "Lançamentos");
-  await page.getByRole("button", { name: "Novo lançamento" }).click();
-  await expect(dialogo(page).getByRole("heading", { name: "Novo lançamento" })).toBeVisible();
-  await preencherLancamento(page, l);
-}
-
-function caixaDeBusca(page: Page): Locator {
-  return page.getByRole("searchbox", { name: "Buscar por descrição ou observação" });
-}
-
-/** Na tela de lançamentos, abre os filtros (se fechados) e busca pelo termo. */
 async function buscarLancamentos(page: Page, termo: string) {
-  if (!(await caixaDeBusca(page).isVisible())) {
-    await page.getByRole("button", { name: /^Filtros/ }).click();
-  }
   await caixaDeBusca(page).fill(termo);
-}
-
-function linhaDeLancamento(page: Page, descricao: string): Locator {
-  return page.getByRole("listitem").filter({ has: page.getByText(descricao, { exact: true }) });
 }
 
 test.describe("telas", () => {
   test.beforeEach(async ({ page }) => {
     await entrar(page);
-    await expect(page.getByRole("heading", { name: "Painel" })).toBeVisible();
+    await esperarInicio(page);
   });
 
   test("cria categoria, subcategoria e neta; lançamento só aceita a categoria folha", async ({
@@ -171,30 +67,29 @@ test.describe("telas", () => {
     await criarSubcategoria(page, filha, neta);
 
     // A subcategoria herda o tipo da mãe; o terceiro nível é o último (sem botão de nova filha).
-    const linhaNeta = page.getByRole("listitem").filter({ has: page.getByText(neta, { exact: true }) }).last();
-    await expect(linhaNeta).toContainText("Despesa · Variável");
-    await expect(linhaNeta.getByRole("button", { name: "Subcategoria" })).toHaveCount(0);
-    await expect(botaoDaCategoria(page, filha, "Subcategoria")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Despesas" }).getByText(neta, { exact: true })).toBeVisible();
+    await expect(botaoDaCategoria(page, neta, "Editar")).toBeVisible();
+    await expect(botaoDaCategoria(page, neta, "Subcategoria de")).toHaveCount(0);
+    await expect(botaoDaCategoria(page, filha, "Subcategoria de")).toBeVisible();
 
     // Nome repetido entre irmãs é recusado com o motivo, e nada é criado.
-    await botaoDaCategoria(page, mae, "Subcategoria").click();
+    await botaoDaCategoria(page, mae, "Subcategoria de").click();
     await dialogo(page).getByLabel("Nome").fill(filha);
-    await dialogo(page).getByRole("button", { name: "Salvar" }).click();
+    await dialogo(page).getByRole("button", { name: "Criar categoria" }).click();
     await expect(
       dialogo(page).getByText("Já existe uma categoria ativa com este nome neste nível"),
     ).toBeVisible();
-    await dialogo(page).getByRole("button", { name: "Cancelar" }).click();
+    await dialogo(page).getByRole("button", { name: "Fechar" }).click();
     await expect(dialogo(page)).toHaveCount(0);
     await expect(page.getByText(filha, { exact: true })).toHaveCount(1);
 
     // No formulário de lançamento só aparecem as folhas: a neta sim, a mãe e a filha não.
-    await irPara(page, "Lançamentos");
+    // Poucas categorias viram chips e muitas viram lista; o texto é o caminho completo nos dois.
     await page.getByRole("button", { name: "Novo lançamento" }).click();
-    const categoria = dialogo(page).getByLabel("Categoria");
-    await expect(categoria.locator("option", { hasText: `${neta} (Despesa)` })).toHaveCount(1);
-    await expect(categoria.locator("option", { hasText: `${mae} (Despesa)` })).toHaveCount(0);
-    await expect(categoria.locator("option", { hasText: `${filha} (Despesa)` })).toHaveCount(0);
-    await dialogo(page).getByRole("button", { name: "Cancelar" }).click();
+    const opcao = (nome: string) => dialogo(page).locator("option, label.chip").getByText(nome, { exact: true });
+    await expect(opcao(`${mae} › ${filha} › ${neta}`).or(dialogo(page).locator("option", { hasText: neta }))).toHaveCount(1);
+    await expect(dialogo(page).locator("option", { hasText: new RegExp(`(^| )(${mae}|${filha})$`) })).toHaveCount(0);
+    await dialogo(page).getByRole("button", { name: "Fechar" }).click();
     await expect(dialogo(page)).toHaveCount(0);
   });
 
@@ -208,18 +103,18 @@ test.describe("telas", () => {
     await criarLancamento(page, {
       descricao: `E2E folha gasto ${s}`,
       valor: "10,00",
-      categoria: `${categoria} (Despesa)`,
+      categoria,
       conta,
     });
 
     await irPara(page, "Categorias");
-    await botaoDaCategoria(page, categoria, "Subcategoria").click();
+    await botaoDaCategoria(page, categoria, "Subcategoria de").click();
     await dialogo(page).getByLabel("Nome").fill(`E2E folha sub ${s}`);
-    await dialogo(page).getByRole("button", { name: "Salvar" }).click();
+    await dialogo(page).getByRole("button", { name: "Criar categoria" }).click();
     await expect(
       dialogo(page).getByText(/já tem lançamentos ativos e não pode ganhar subcategorias/),
     ).toBeVisible();
-    await dialogo(page).getByRole("button", { name: "Cancelar" }).click();
+    await dialogo(page).getByRole("button", { name: "Fechar" }).click();
     await expect(page.getByText(`E2E folha sub ${s}`, { exact: true })).toHaveCount(0);
   });
 
@@ -235,21 +130,21 @@ test.describe("telas", () => {
     await irPara(page, "Contatos");
     await page.getByRole("button", { name: "Novo contato" }).click();
     await dialogo(page).getByLabel("Nome ou razão social").fill(contato);
-    await dialogo(page).getByLabel("Tipo").selectOption("pj");
+    await dialogo(page).getByText("Empresa", { exact: true }).click();
     await dialogo(page).getByLabel(/CNPJ/).fill(digitos.slice(0, 12));
-    await dialogo(page).getByRole("button", { name: "Salvar" }).click();
+    await dialogo(page).getByRole("button", { name: "Criar contato" }).click();
     await expect(
       dialogo(page).getByText("Informe um CPF (11 dígitos) ou CNPJ (14 dígitos)"),
     ).toBeVisible();
     await dialogo(page).getByLabel(/CNPJ/).fill(cnpj);
-    await dialogo(page).getByRole("button", { name: "Salvar" }).click();
+    await dialogo(page).getByRole("button", { name: "Criar contato" }).click();
     await expect(dialogo(page)).toHaveCount(0);
 
     const busca = page.getByRole("searchbox", { name: "Buscar contato" });
     const cartao = page.getByRole("listitem").filter({ has: page.getByText(contato, { exact: true }) });
     await busca.fill(digitos);
     await expect(cartao).toHaveCount(1);
-    await expect(cartao).toContainText("PJ");
+    await expect(cartao).toContainText("pessoa jurídica");
     await expect(cartao).toContainText(cnpj);
     // Letras com dígitos do próprio CNPJ: não é número de documento, então não casa por ele.
     await busca.fill(`zzz inexistente ${digitos.slice(0, 6)}`);
@@ -271,37 +166,38 @@ test.describe("telas", () => {
     await page.getByRole("button", { name: "Novo contato" }).click();
     await expect(dialogo(page).getByRole("heading", { name: "Novo contato" })).toBeVisible();
     await dialogo(page).getByLabel("Nome ou razão social").fill(contato);
-    await dialogo(page).getByLabel("Tipo").selectOption("pf");
-    await dialogo(page).getByLabel("Papel").selectOption("cliente");
+    await dialogo(page).getByText("Pessoa", { exact: true }).click();
+    await dialogo(page).getByText("Cliente", { exact: true }).click();
     await dialogo(page).getByLabel("Observação (opcional)").fill("consultoria mensal");
-    await dialogo(page).getByRole("button", { name: "Salvar" }).click();
+    await dialogo(page).getByRole("button", { name: "Criar contato" }).click();
     await expect(dialogo(page)).toHaveCount(0);
 
-    const opcaoContato = `${contato} (Cliente · PF)`;
     await criarLancamento(page, {
       descricao: previsto,
       valor: "300,00",
-      categoria: `${categoria} (Receita)`,
+      categoria,
+      tipo: "receita",
       conta,
       status: "previsto",
-      contato: opcaoContato,
+      contato,
     });
     await criarLancamento(page, {
       descricao: recebido,
       valor: "50,00",
-      categoria: `${categoria} (Receita)`,
+      categoria,
+      tipo: "receita",
       conta,
-      contato: opcaoContato,
+      contato,
     });
 
     await irPara(page, "Contatos");
     await page.getByRole("searchbox", { name: "Buscar contato" }).fill(contato);
     const cartao = page.getByRole("listitem").filter({ has: page.getByText(contato, { exact: true }) });
     await expect(cartao).toHaveCount(1);
-    await expect(cartao).toContainText("PF");
+    await expect(cartao).toContainText("pessoa física");
     await expect(cartao).toContainText("Cliente");
     await expect(cartao).toContainText("consultoria mensal");
-    await expect(cartao.locator("div").filter({ hasText: "Me deve (previsto)" })).toContainText(
+    await expect(cartao.locator("div").filter({ hasText: /^Me deve/ })).toContainText(
       reais("300,00"),
     );
     await expect(cartao.locator("div").filter({ hasText: /^Recebido/ })).toContainText(reais("50,00"));
@@ -309,7 +205,7 @@ test.describe("telas", () => {
 
     // "Ver pendentes" leva aos lançamentos do contato só com os previstos.
     await cartao.getByRole("link", { name: "Ver pendentes" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Lançamentos" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Todos os lançamentos" })).toBeVisible();
     await expect(linhaDeLancamento(page, previsto)).toBeVisible();
     await expect(linhaDeLancamento(page, previsto)).toContainText(reais("300,00"));
     await expect(linhaDeLancamento(page, recebido)).toHaveCount(0);
@@ -327,14 +223,14 @@ test.describe("telas", () => {
 
     await criarCategoriaRaiz(page, categoria, "despesa");
     await criarConta(page, conta);
-    const base = { valor: "1,00", categoria: `${categoria} (Despesa)`, conta };
+    const base = { valor: "1,00", categoria, conta };
     await criarLancamento(page, { ...base, descricao: comPorcento });
     await criarLancamento(page, { ...base, descricao: semPorcento });
     await criarLancamento(page, { ...base, descricao: comSublinhado });
     await criarLancamento(page, { ...base, descricao: semSublinhado });
     await criarLancamento(page, { ...base, descricao: soNaObservacao, observacao: `nota ${s} feira` });
 
-    await expect(page.getByRole("heading", { level: 1, name: "Lançamentos" })).toBeVisible();
+    await irPara(page, "Lançamentos");
 
     // `%` é literal: "50%" não pode casar com "50x".
     await buscarLancamentos(page, `${s} desconto 50%`);
@@ -359,64 +255,61 @@ test.describe("telas", () => {
 
     // Só curingas, sem nada que case: mensagem de vazio, e não a lista inteira.
     await buscarLancamentos(page, `${s}%_%`);
-    await expect(page.getByText("Nenhum lançamento com esses filtros")).toBeVisible();
+    await expect(page.getByText("Nada encontrado com esses filtros")).toBeVisible();
 
-    await page.getByRole("button", { name: "Limpar filtros" }).click();
+    await page.getByRole("button", { name: "Limpar filtros" }).first().click();
     await expect(caixaDeBusca(page)).toHaveValue("");
   });
 
-  test("painel filtrado por conta mostra só o saldo e o movimento dela", async ({ page }) => {
+  test("início filtrado por conta mostra só o saldo e o movimento dela", async ({ page }) => {
     const s = sufixoUnico();
-    const categoria = `E2E painel cat ${s}`;
-    const conta = `E2E painel conta ${s}`;
+    const categoria = `E2E inicio cat ${s}`;
+    const conta = `E2E inicio conta ${s}`;
+    const outra = `E2E inicio outra ${s}`;
 
     await criarCategoriaRaiz(page, categoria, "despesa");
     await criarConta(page, conta, "250,00");
+    await criarConta(page, outra, "1.000,00");
 
-    await irPara(page, "Painel");
-    // No celular a ação do cabeçalho vira o botão flutuante "Nova despesa".
-    await page.getByRole("button", { name: "Nova despesa" }).click();
-    await expect(dialogo(page).getByRole("heading", { name: "Nova despesa" })).toBeVisible();
-    await preencherLancamento(page, {
-      descricao: `E2E painel gasto ${s}`,
-      valor: "40,00",
-      categoria: `${categoria} (Despesa)`,
-      conta,
-    });
-    // Um previsto na mesma conta não mexe no saldo.
+    await irPara(page, "Início");
+    await criarLancamento(page, { descricao: `E2E inicio gasto ${s}`, valor: "40,00", categoria, conta });
+    // Um previsto na mesma conta não mexe no saldo de hoje, mas entra no que deve sobrar.
     await criarLancamento(page, {
-      descricao: `E2E painel previsto ${s}`,
+      descricao: `E2E inicio previsto ${s}`,
       valor: "30,00",
-      categoria: `${categoria} (Despesa)`,
+      categoria,
       conta,
       status: "previsto",
     });
 
-    await irPara(page, "Painel");
-    await expect(page.getByRole("region", { name: "Saldo consolidado" })).toBeVisible();
-    const saldoDaConta = page
-      .getByRole("region", { name: "Saldos por conta" })
-      .getByRole("link")
-      .filter({ hasText: conta });
-    await expect(saldoDaConta).toContainText(reais("210,00"));
-
+    const resumo = page.getByRole("region", { name: "Resumo do mês" });
     await page.getByLabel("Visão por conta").selectOption({ label: conta });
-    const hero = page.getByRole("region", { name: `Saldo · ${conta}` });
-    await expect(hero).toBeVisible();
-    await expect(hero.getByText(/^R\$\s*210,00$/)).toBeVisible();
-    await expect(hero.locator("div").filter({ hasText: "Saídas no mês" })).toContainText(reais("40,00"));
-    await expect(hero.locator("div").filter({ hasText: "Entradas no mês" })).toContainText(reais("0,00"));
+    await expect(resumo).toContainText(/devem faltar/);
+    await expect(resumo.getByText(reais("70,00")).first()).toBeAttached();
+    await expect(resumo).toContainText(/Em conta hoje\s*R\$\s*210,00/);
+    await expect(linhaDeLancamento(page, `E2E inicio previsto ${s}`)).toBeVisible();
 
-    // Voltar à visão consolidada troca o título de novo.
-    await page.getByLabel("Visão por conta").selectOption({ label: "Consolidada (todas as contas)" });
-    await expect(page.getByRole("region", { name: "Saldo consolidado" })).toBeVisible();
+    // Com valores ocultos, nenhum número em reais sobra na tela, nem para o leitor de tela.
+    await page.getByRole("button", { name: "Ocultar valores" }).click();
+    await expect(page.getByRole("main")).not.toContainText(/R\$\s*\d/);
+    const nosAtributos = await page.getByRole("main").evaluate((m) =>
+      [...m.querySelectorAll("*")]
+        .flatMap((e) => ["aria-label", "aria-valuetext", "title"].map((a) => e.getAttribute(a) ?? ""))
+        .filter((t) => /R\$\s*[+−-]?\d/.test(t)),
+    );
+    expect(nosAtributos).toEqual([]);
+    await page.getByRole("button", { name: "Mostrar valores" }).click();
+    await expect(resumo).toContainText(reais("210,00"));
 
-    // A conta em "Saldos por conta" leva aos lançamentos só dela, previsto incluído.
-    await saldoDaConta.click();
-    await expect(page.getByRole("heading", { level: 1, name: "Lançamentos" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Filtros (1)" })).toBeVisible();
-    await expect(linhaDeLancamento(page, `E2E painel gasto ${s}`)).toBeVisible();
-    await expect(linhaDeLancamento(page, `E2E painel previsto ${s}`)).toBeVisible();
+    // Confirmar o previsto direto daqui mexe no saldo, e dá para desfazer.
+    await page.getByRole("button", { name: `Paguei: E2E inicio previsto ${s}` }).click();
+    await expect(resumo).toContainText(reais("180,00"));
+    await page.getByRole("button", { name: "Desfazer" }).click();
+    await expect(resumo).toContainText(reais("210,00"));
+
+    // Voltar a todas as contas troca o saldo de novo.
+    await page.getByLabel("Visão por conta").selectOption({ label: "Todas as contas" });
+    await expect(resumo).toContainText("Em conta hoje");
   });
 
   test("novidades abrem pelo menu e pela versão no rodapé, com a versão atual", async ({ page }) => {
@@ -426,13 +319,12 @@ test.describe("telas", () => {
     await expect(page.getByText("atual", { exact: true })).toBeVisible();
 
     // O número da versão no rodapé também leva às Novidades.
-    await page.getByRole("link", { name: "Painel", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Painel" })).toBeVisible();
+    await irPara(page, "Início");
     await page.getByRole("link", { name: `Versão ${VERSAO_APP}`, exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Novidades" })).toBeVisible();
   });
 
-  test("análises carregam os gráficos do mês e respeitam a visão por conta", async ({ page }) => {
+  test("análises respeitam a visão por conta e os valores ocultos", async ({ page }) => {
     const s = sufixoUnico();
     const categoria = `E2E analise cat ${s}`;
     const conta = `E2E analise conta ${s}`;
@@ -440,77 +332,48 @@ test.describe("telas", () => {
 
     await criarCategoriaRaiz(page, categoria, "despesa");
     await criarConta(page, conta, "500,00");
-    await criarLancamento(page, {
-      descricao: `E2E analise gasto ${s}`,
-      valor: "75,30",
-      categoria: `${categoria} (Despesa)`,
-      conta,
-    });
+    await criarConta(page, contaVazia);
+    await criarLancamento(page, { descricao: `E2E analise gasto ${s}`, valor: "75,30", categoria, conta });
 
     await irPara(page, "Análises");
-    await expect(page.getByRole("heading", { name: /^Resultado de / })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /^Realizado e previsto em / })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Para onde foi o dinheiro" })).toBeVisible();
-    await expect(page.getByText("Ainda não há lançamentos para analisar")).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: /você gastou/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Para onde foi" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Por conta" })).toBeVisible();
+    await expect(page.getByText("Ainda não há o que analisar")).toHaveCount(0);
 
-    // O gráfico mensal é um único ponto de tabulação: as setas trocam o mês anunciado.
-    const serieMensal = page.getByRole("region", { name: /^Últimos \d+ meses$/ });
-    const grafico = serieMensal.getByRole("group", { name: /^Gráfico de receitas, despesas e resultado/ });
-    const anuncio = serieMensal.getByRole("status");
-    await grafico.focus();
-    await page.keyboard.press("ArrowLeft");
-    await expect(anuncio).toHaveText(/^\S.*: receitas R\$.*, despesas R\$.*, resultado [+−]?R\$/);
-    const mesAnterior = await anuncio.textContent();
-    await page.keyboard.press("ArrowRight");
-    await expect(anuncio).not.toHaveText(mesAnterior ?? "");
-    // Na coluna do meio (menos espaço dos dois lados) o conteúdo do tooltip não vaza da caixa.
-    await page.keyboard.press("Home");
-    await page.keyboard.press("ArrowRight");
-    await page.keyboard.press("ArrowRight");
-    const tooltipMeio = serieMensal.locator(".graf-tooltip");
-    await expect(tooltipMeio).toBeVisible();
-    expect(await tooltipMeio.evaluate((t) => t.scrollWidth - t.clientWidth)).toBeLessThanOrEqual(0);
-    await page.keyboard.press("Escape");
-    await expect(anuncio).toHaveText("");
+    // Cada coluna é um botão que anuncia o mês e a sobra; escolher troca o mês da tela.
+    const meses = page.getByRole("region", { name: "O que entrou, mês a mês" });
+    const colunas = meses.getByRole("button", { name: /^\S.* de \d{4}: (sobra|falta) R\$/ });
+    await expect(colunas).toHaveCount(6);
+    await expect(colunas.nth(5)).toHaveAttribute("aria-pressed", "true");
+    await colunas.nth(4).click();
+    await expect(colunas.nth(4)).toHaveAttribute("aria-pressed", "true");
+    await colunas.nth(5).click();
+    await expect(colunas.nth(5)).toHaveAttribute("aria-pressed", "true");
 
-    // Com valores ocultos, nada de valor no anúncio, no eixo, no cabeçalho ou no tooltip.
-    const ocultar = page.getByRole("button", { name: "Ocultar", exact: true });
-    await ocultar.click();
-    await grafico.focus();
-    await page.keyboard.press("ArrowLeft");
-    await expect(anuncio).toHaveText(/: valores ocultos$/);
-    const tooltip = serieMensal.locator(".graf-tooltip");
-    await expect(tooltip).toBeVisible();
-    await expect(serieMensal).not.toContainText(/R\$\s*\d/);
-    await page.keyboard.press("Escape");
-    await expect(tooltip).toHaveCount(0);
-    await page.getByRole("button", { name: "Mostrar", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Ocultar", exact: true })).toBeVisible();
+    // Com valores ocultos, nada de valor no título, nas colunas nem nos nomes acessíveis.
+    await page.getByRole("button", { name: "Ocultar valores" }).click();
+    await expect(page.getByRole("main")).not.toContainText(/R\$\s*\d/);
+    await expect(colunas).toHaveCount(0);
+    await expect(meses.getByRole("button", { name: /^\S.* de \d{4}$/ })).toHaveCount(6);
+    await page.getByRole("button", { name: "Mostrar valores" }).click();
 
     await page.getByLabel("Visão por conta").selectOption({ label: conta });
-    const gastos = page.getByRole("region", { name: "Para onde foi o dinheiro" });
+    const gastos = page.getByRole("region", { name: "Para onde foi" });
     await expect(gastos).toContainText(categoria);
     await expect(gastos).toContainText(reais("75,30"));
-    // Na visão de uma conta só, o gráfico de movimento entre contas some.
-    await expect(page.getByRole("heading", { name: "Movimento por conta" })).toHaveCount(0);
-
-    // "Ver lançamentos" leva ao detalhe da mesma conta.
-    await page.getByRole("link", { name: "Ver lançamentos" }).first().click();
-    await expect(page.getByRole("heading", { level: 1, name: "Lançamentos" })).toBeVisible();
-    await expect(linhaDeLancamento(page, `E2E analise gasto ${s}`)).toBeVisible();
+    // Na visão de uma conta só, o movimento entre contas some.
+    await expect(page.getByRole("heading", { name: "Por conta" })).toHaveCount(0);
 
     // Uma conta sem movimento mostra o aviso, não gráficos vazios.
-    await criarConta(page, contaVazia);
-    await irPara(page, "Análises");
     await page.getByLabel("Visão por conta").selectOption({ label: contaVazia });
-    await expect(page.getByText("Ainda não há lançamentos para analisar")).toBeVisible();
+    await expect(page.getByText("Ainda não há o que analisar")).toBeVisible();
 
-    // No celular o "Voltar ao painel" do cabeçalho fica oculto; volta-se pela barra inferior,
-    // e o painel leva de novo às análises pelo atalho do rodapé.
-    await expect(page.getByRole("link", { name: "Voltar ao painel" })).toBeHidden();
-    await irPara(page, "Painel");
-    await page.getByRole("link", { name: "Ver gráficos e análises completas" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Análises" })).toBeVisible();
+    // A categoria leva aos lançamentos dela, na mesma conta.
+    await page.getByLabel("Visão por conta").selectOption({ label: conta });
+    await gastos.getByRole("link", { name: categoria }).click();
+    await expect(page.getByRole("heading", { level: 1, name: /^Lançamentos de / })).toBeVisible();
+    await expect(linhaDeLancamento(page, `E2E analise gasto ${s}`)).toBeVisible();
   });
 
   test("ordem de inativação: lançamentos, depois subcategorias, depois categoria", async ({ page }) => {
@@ -526,7 +389,7 @@ test.describe("telas", () => {
     await criarLancamento(page, {
       descricao: lanc,
       valor: "9,90",
-      categoria: `${filha} (Despesa)`,
+      categoria: `${mae} › ${filha}`,
       conta,
     });
 
@@ -541,19 +404,19 @@ test.describe("telas", () => {
       dialogo(page).getByText(/Inative primeiro os lançamentos, depois as subcategorias/),
     ).toBeVisible();
     await dialogo(page).getByRole("button", { name: "Cancelar" }).click();
-    await expect(page.getByText(mae, { exact: true })).toBeVisible();
+    await expect(botaoDaCategoria(page, mae, "Inativar")).toBeVisible();
 
     // A filha ainda tem lançamento ativo: recusa de novo.
     await botaoDaCategoria(page, filha, "Inativar").click();
     await confirmarComSenha(page, { recusada: true });
     await expect(dialogo(page).getByText(/ainda há 1 lançamento\(s\) ativo\(s\)/)).toBeVisible();
     await dialogo(page).getByRole("button", { name: "Cancelar" }).click();
-    await expect(page.getByText(filha, { exact: true })).toBeVisible();
+    await expect(botaoDaCategoria(page, filha, "Inativar")).toBeVisible();
 
     // 1) lançamento
     await irPara(page, "Lançamentos");
     await buscarLancamentos(page, lanc);
-    await linhaDeLancamento(page, lanc).getByRole("button", { name: "Inativar" }).click();
+    await pedirInativacaoDoLancamento(page, lanc);
     await confirmarComSenha(page);
     await expect(linhaDeLancamento(page, lanc)).toHaveCount(0);
 
@@ -561,10 +424,10 @@ test.describe("telas", () => {
     await irPara(page, "Categorias");
     await botaoDaCategoria(page, filha, "Inativar").click();
     await confirmarComSenha(page);
-    await expect(page.getByText(filha, { exact: true })).toHaveCount(0);
+    await expect(botaoDaCategoria(page, filha, "Inativar")).toHaveCount(0);
     await botaoDaCategoria(page, mae, "Inativar").click();
     await confirmarComSenha(page);
-    await expect(page.getByText(mae, { exact: true })).toHaveCount(0);
+    await expect(botaoDaCategoria(page, mae, "Inativar")).toHaveCount(0);
 
     // Nos inativos, a reativação segue a ordem inversa: o que depende da mãe fica travado.
     await irPara(page, "Inativos");
@@ -573,28 +436,28 @@ test.describe("telas", () => {
     await expect(itemInativo(filha)).toContainText(
       "A categoria pai está inativa. Reative a categoria pai primeiro",
     );
-    await expect(itemInativo(filha).getByRole("button", { name: "Reativar" })).toBeDisabled();
+    await expect(itemInativo(filha).getByRole("button", { name: /^Reativar / })).toBeDisabled();
     await expect(itemInativo(lanc)).toContainText("A categoria deste lançamento está inativa");
-    await expect(itemInativo(lanc).getByRole("button", { name: "Reativar" })).toBeDisabled();
+    await expect(itemInativo(lanc).getByRole("button", { name: /^Reativar / })).toBeDisabled();
 
-    await itemInativo(mae).getByRole("button", { name: "Reativar" }).click();
+    await itemInativo(mae).getByRole("button", { name: /^Reativar / }).click();
     await expect(dialogo(page).getByRole("heading", { name: `Reativar ${mae}` })).toBeVisible();
     await confirmarComSenha(page);
     await expect(itemInativo(mae)).toHaveCount(0);
 
-    await expect(itemInativo(filha).getByRole("button", { name: "Reativar" })).toBeEnabled();
-    await itemInativo(filha).getByRole("button", { name: "Reativar" }).click();
+    await expect(itemInativo(filha).getByRole("button", { name: /^Reativar / })).toBeEnabled();
+    await itemInativo(filha).getByRole("button", { name: /^Reativar / }).click();
     await confirmarComSenha(page);
     await expect(itemInativo(filha)).toHaveCount(0);
 
-    await expect(itemInativo(lanc).getByRole("button", { name: "Reativar" })).toBeEnabled();
-    await itemInativo(lanc).getByRole("button", { name: "Reativar" }).click();
+    await expect(itemInativo(lanc).getByRole("button", { name: /^Reativar / })).toBeEnabled();
+    await itemInativo(lanc).getByRole("button", { name: /^Reativar / }).click();
     await confirmarComSenha(page);
     await expect(itemInativo(lanc)).toHaveCount(0);
 
     await irPara(page, "Categorias");
-    await expect(page.getByText(mae, { exact: true })).toBeVisible();
-    await expect(page.getByText(filha, { exact: true })).toBeVisible();
+    await expect(botaoDaCategoria(page, mae, "Inativar")).toBeVisible();
+    await expect(botaoDaCategoria(page, filha, "Inativar")).toBeVisible();
   });
 
   test("inativar exige a senha: senha errada é recusada, nada muda e tudo vai para o log", async ({
@@ -604,8 +467,8 @@ test.describe("telas", () => {
     const conta = `E2E senha conta ${s}`;
     await criarConta(page, conta);
 
-    const linha = page.getByRole("listitem").filter({ has: page.getByText(conta, { exact: true }) });
-    await linha.getByRole("button", { name: "Inativar" }).click();
+    const inativarConta = page.getByRole("button", { name: `Inativar ${conta}`, exact: true });
+    await inativarConta.click();
     await expect(dialogo(page).getByRole("heading", { name: `Inativar ${conta}` })).toBeVisible();
     await expect(dialogo(page).getByText("Confirme com a sua senha. A operação fica no log.")).toBeVisible();
     // Sem senha o formulário nem envia.
@@ -618,23 +481,21 @@ test.describe("telas", () => {
 
     // Recarrega para provar que a conta continua ativa no servidor, não só na tela.
     await page.reload();
-    await expect(page.getByRole("heading", { level: 1, name: "Contas" })).toBeVisible();
-    await expect(linha).toBeVisible();
+    await expect(inativarConta).toBeVisible();
 
-    await linha.getByRole("button", { name: "Inativar" }).click();
+    await inativarConta.click();
     await confirmarComSenha(page);
-    await expect(linha).toHaveCount(0);
+    await expect(inativarConta).toHaveCount(0);
 
     await irPara(page, "Inativos");
     const inativa = page.getByRole("listitem").filter({ has: page.getByText(conta, { exact: true }) });
     await expect(inativa).toBeVisible();
-    await expect(inativa.getByRole("button", { name: "Reativar" })).toBeEnabled();
+    await expect(inativa.getByRole("button", { name: /^Reativar / })).toBeEnabled();
 
-    // O log registra a inativação (mais recente) e a tentativa com senha errada, logo antes.
     // O log é só leitura e registra a inativação (mais recente), a tentativa com senha errada
     // logo antes e a criação da conta.
     await irPara(page, "Log");
-    await expect(page.getByText("Só leitura. Nada daqui se apaga ou se altera")).toBeVisible();
+    await expect(page.getByText("Quem fez o quê, e quando. Nada daqui se apaga ou se altera.")).toBeVisible();
     await expect(page.getByRole("button", { name: /Excluir|Apagar|Inativar/ })).toHaveCount(0);
     const registros = page.getByRole("main").getByRole("listitem");
     await expect(registros.nth(0)).toContainText("conta.inativada");

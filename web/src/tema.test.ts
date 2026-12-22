@@ -65,20 +65,28 @@ describe("temas claro e escuro", () => {
     const medir = (texto: string, fundo: string, minimo: number) =>
       expect(contraste(c(texto), c(fundo)), `${texto} sobre ${fundo}`).toBeGreaterThanOrEqual(minimo);
 
-    for (const texto of ["--tinta", "--tinta-suave", "--apagado", "--acento", "--receita", "--despesa", "--perigo", "--aviso"])
-      for (const fundo of ["--fundo", "--lateral", "--superficie", "--superficie-2"]) medir(texto, fundo, 4.5);
-    medir("--placeholder", "--campo", 4.5);
-    medir("--acento-sobre", "--acento", 4.5);
-    medir("--acento-sobre", "--acento-hover", 4.5);
-    medir("--erro-tinta", "--superficie", 4.5);
-    for (const texto of ["--hero-tinta", "--hero-apoio", "--hero-receita", "--hero-despesa"]) medir(texto, "--hero", 4.5);
-    for (const n of [1, 2, 3, 4, 5, 6]) medir(`--graf-${n}`, "--superficie", 3);
-    for (const k of ["--whats", "--marca-verde"]) medir(k, "--superficie", 3);
+    const FUNDOS = ["--fundo", "--papel", "--campo"];
+    for (const texto of ["--tinta", "--tinta2", "--verde-txt", "--verm", "--amb"])
+      for (const fundo of FUNDOS) medir(texto, fundo, 4.5);
+    // Marcas de gráfico e o anel de foco: 3:1.
+    for (const marca of ["--verde-graf", "--verm-cor", "--verde-txt"])
+      for (const fundo of FUNDOS) medir(marca, fundo, 3);
 
-    // Pílulas e selos: texto sobre a própria cor diluída.
-    for (const k of ["--receita", "--despesa"])
-      expect(contraste(c(k), sobrepor(c(k), c("--superficie"), 0.14)), `pílula ${k}`).toBeGreaterThanOrEqual(4.5);
-    expect(contraste(c("--acento"), sobrepor(c("--acento-fraco"), c("--superficie")))).toBeGreaterThanOrEqual(4.5);
-    expect(contraste(c("--aviso"), sobrepor(c("--aviso-fraco"), c("--superficie")))).toBeGreaterThanOrEqual(4.5);
+    // Botões: tinta cheia, verde da sobra e perigo.
+    medir("--fundo", "--tinta", 4.5);
+    medir("--verde-sobre", "--verde", 4.5);
+    medir("--papel", "--verm", 4.5);
+    // Avisos, selos e o botão de confirmar: texto sobre a versão fraca da própria cor.
+    medir("--verde-txt", "--verde-fraco", 4.5);
+    medir("--tinta", "--verde-fraco", 4.5);
+    medir("--verm", "--verm-fraco", 4.5);
+    medir("--amb", "--amb-fraco", 4.5);
+    // Texto em linhas, filtros e trilhos com o fundo translúcido, e a borda dos campos.
+    for (const fundo of FUNDOS) {
+      const tom = sobrepor(c("--sobre"), c(fundo));
+      for (const texto of ["--tinta", "--tinta2", "--verde-txt", "--verm"])
+        expect(contraste(c(texto), tom), `${texto} sobre --sobre em ${fundo}`).toBeGreaterThanOrEqual(4.5);
+      expect(contraste(sobrepor(c("--linha2"), c(fundo)), c(fundo)), `borda em ${fundo}`).toBeGreaterThanOrEqual(2.5);
+    }
   });
 });

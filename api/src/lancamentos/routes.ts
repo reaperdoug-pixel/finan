@@ -91,6 +91,7 @@ const consultaLista = z.object({
   dataDesde: data.optional(),
   dataAte: data.optional(),
   busca: z.string().trim().min(1).max(100).optional(),
+  ordem: z.enum(["recentes", "antigos", "maiores"]).optional(),
   limite: z.coerce.number().int().min(1).max(100).default(50),
   pagina: z.coerce.number().int().min(1).default(1),
 });
@@ -133,6 +134,7 @@ export function rotasLancamentos(app: FastifyInstance, cfg: AuthConfig): void {
       dataDesde: q.data.dataDesde,
       dataAte: q.data.dataAte,
       busca: q.data.busca,
+      ordem: q.data.ordem,
       limite: q.data.limite,
       pagina: q.data.pagina,
     });

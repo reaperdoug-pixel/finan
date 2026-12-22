@@ -1,4 +1,4 @@
-import { maiorAltaDeCategoria, mesPorExtenso } from "./painel-alertas";
+import { SUBIDA_MINIMA_CENTAVOS } from "./painel-alertas";
 import type { Painel } from "./tipos";
 
 export interface Folego {
@@ -32,8 +32,8 @@ export function calcularFolego(p: Painel): Folego | null {
   };
 }
 
-/** Dias que enchem o medidor em arco do fôlego. */
-export const ESCALA_FOLEGO_DIAS = 30;
+/** Dias que enchem a régua do fôlego: três meses. */
+export const ESCALA_FOLEGO_DIAS = 90;
 
 export type StatusFolego = "critico" | "atencao" | "saudavel";
 
@@ -44,37 +44,53 @@ export function statusDoFolego(dias: number): StatusFolego {
   return "saudavel";
 }
 
-/** Fração preenchida do arco (0 a 1): min(dias, 30) / 30, nunca negativa. */
-export function fracaoDoArco(dias: number): number {
-  return Math.min(Math.max(dias, 0), ESCALA_FOLEGO_DIAS) / ESCALA_FOLEGO_DIAS;
-}
-
 /** Acima deste número de dias o fôlego é exibido como "365+". */
 export const LIMITE_FOLEGO_DIAS = 365;
 
-/** Número exibido no centro do arco: acima de um ano vira "365+". */
+/** Número exibido: acima de um ano vira "365+". */
 export function diasDoFolegoExibidos(dias: number): string {
   return dias > LIMITE_FOLEGO_DIAS ? `${LIMITE_FOLEGO_DIAS}+` : String(dias);
 }
 
-export type EstadoResultado = "superavit" | "deficit" | "equilibrio";
-
-/** Estado do resultado do mês (centavos): positivo, negativo ou zero. */
-export function estadoDoResultado(resultado: number): EstadoResultado {
-  if (resultado > 0) return "superavit";
-  if (resultado < 0) return "deficit";
-  return "equilibrio";
+export interface Comparacao {
+  despesas: number;
+  /** Gasto por categoria-raiz no período comparado; `null` sem permissão para ver categorias. */
+  porCategoria: Map<string, number> | null;
+  /** Dia em que o mês anterior foi cortado; `null` quando a comparação é do mês inteiro. */
+  ate: string | null;
 }
 
-/** Frase de leitura das despesas por categoria. `null` quando não há o que comparar. */
-export function destaqueDeCategorias(p: Painel): string | null {
-  const lista = (p.despesasPorCategoria ?? []).filter((c) => c.valor > 0);
-  const total = lista.reduce((s, c) => s + c.valor, 0);
-  if (lista.length < 2 || total === 0) return null;
-  const [a, b] = lista as [(typeof lista)[number], (typeof lista)[number]];
-  const pct = Math.round(((a.valor + b.valor) / total) * 100);
-  let texto = `${a.nome} e ${b.nome} juntos são ${pct}% das despesas de ${mesPorExtenso(p.mes)}.`;
-  const alta = maiorAltaDeCategoria(p);
-  if (alta) texto += ` ${alta.c.nome} foi a maior alta em relação a ${mesPorExtenso(p.mesAnterior)}.`;
-  return texto;
+/**
+ * Com o que comparar o mês. No mês corrente, só com o mesmo pedaço do mês anterior: comparar 10
+ * dias com um mês inteiro sempre parece economia. Sem gasto para comparar, ou em mês futuro, `null`.
+ */
+export function baseDeComparacao(p: Painel): Comparacao | null {
+  const atual = p.hoje.slice(0, 7);
+  if (p.mes > atual) return null;
+  if (p.mes < atual) {
+    if (p.anterior.despesas <= 0) return null;
+    return {
+      despesas: p.anterior.despesas,
+      porCategoria: p.despesasPorCategoria && new Map(p.despesasPorCategoria.map((c) => [c.id, c.anterior])),
+      ate: null,
+    };
+  }
+  const a = p.anteriorAteODia;
+  if (!a || a.despesas <= 0) return null;
+  return {
+    despesas: a.despesas,
+    porCategoria: a.despesasPorCategoria && new Map(a.despesasPorCategoria.map((c) => [c.id, c.valor])),
+    ate: a.ate,
+  };
+}
+
+/** A categoria que mais subiu em relação à base. Abaixo de R$ 50 é ruído, e devolve `null`. */
+export function maiorSubida(p: Painel, base: Comparacao | null): { nome: string; valor: number } | null {
+  const antes = base?.porCategoria;
+  if (!antes) return null;
+  const subidas = (p.despesasPorCategoria ?? [])
+    .map((c) => ({ nome: c.nome, valor: c.valor - (antes.get(c.id) ?? 0) }))
+    .sort((a, b) => b.valor - a.valor);
+  const maior = subidas[0];
+  return maior && maior.valor >= SUBIDA_MINIMA_CENTAVOS ? maior : null;
 }

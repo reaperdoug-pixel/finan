@@ -154,6 +154,22 @@ export interface MovimentoDaConta {
   nome: string;
   receitas: number;
   despesas: number;
+  /** Transferências do mês: mudam o saldo da conta, mas não são receita nem despesa. */
+  transferenciasRecebidas: number;
+  transferenciasEnviadas: number;
+}
+
+/** Um mês de GET /painel/meses: realizado e previsto separados. */
+export interface MesDaRegua extends TotaisMes {
+  receitasPrevistas: number;
+  despesasPrevistas: number;
+}
+
+/** Resposta de GET /lancamentos. `somas` vale para o filtro inteiro, não só para a página. */
+export interface PaginaLancamentos {
+  lancamentos: Lancamento[];
+  total: number;
+  somas: { receitas: number; despesas: number };
 }
 
 export interface ResumoPrevistos {
@@ -187,6 +203,15 @@ export interface Painel {
   contas: {
     total: number;
     itens: Array<{ id: string; nome: string; tipo: Conta["tipo"]; saldo: number }>;
+  } | null;
+  /** Saldo no fim de cada dia do mês; depois de hoje, já com os previstos. */
+  saldoDiario: Array<{ data: string; saldo: number }> | null;
+  /** Mês anterior só até o mesmo dia de hoje. Só vem no mês corrente. */
+  anteriorAteODia: {
+    ate: string;
+    receitas: number;
+    despesas: number;
+    despesasPorCategoria: Array<{ id: string; valor: number }> | null;
   } | null;
 }
 

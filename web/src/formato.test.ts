@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
   deslocarMes,
+  diaEMes,
   formatarData,
   formatarDiaGrupo,
   formatarMes,
+  leituraDaConta,
+  mesCurto,
   primeiroDiaDoMes,
   rotuloTipo,
+  semanaCurta,
+  somarDias,
   ultimoDiaDoMes,
+  valorCurto,
 } from "./formato";
 
 describe("formato", () => {
@@ -28,5 +34,42 @@ describe("formato", () => {
   it("rotula tipos conhecidos", () => {
     expect(rotuloTipo("despesa")).toBe("Despesa");
     expect(rotuloTipo("cartao")).toBe("Cartão");
+  });
+  it("formas curtas de dia e mês, sem ponto", () => {
+    expect(semanaCurta("2026-12-22")).toBe("ter");
+    expect(diaEMes("2026-12-22")).toBe("22 de dezembro");
+    expect(mesCurto("2026-12")).toBe("dez");
+  });
+  it("soma dias atravessando mês e ano", () => {
+    expect(somarDias("2026-12-31", 1)).toBe("2027-01-01");
+    expect(somarDias("2026-03-01", -1)).toBe("2026-02-28");
+  });
+});
+
+describe("valorCurto", () => {
+  it.each([
+    [0, "0"],
+    [-10, "0"],
+    [85000, "850"],
+    [600000, "6 mil"],
+    [-120000, "−1,2 mil"],
+    [150000000, "1,5 mi"],
+  ])("%i centavos → %s", (centavos, texto) => {
+    expect(valorCurto(centavos)).toBe(texto);
+  });
+});
+
+describe("leituraDaConta", () => {
+  it("no cartão, saldo negativo é fatura em aberto e não problema", () => {
+    expect(leituraDaConta({ tipo: "cartao", saldo: -50000 })).toEqual({
+      rotulo: "Fatura em aberto",
+      valor: 50000,
+      negativo: false,
+    });
+    expect(leituraDaConta({ tipo: "cartao", saldo: 0 }).rotulo).toBe("Cartão sem fatura");
+    expect(leituraDaConta({ tipo: "cartao", saldo: 100 }).rotulo).toBe("Crédito no cartão");
+  });
+  it("na conta comum, negativo é negativo", () => {
+    expect(leituraDaConta({ tipo: "banco", saldo: -1 })).toEqual({ rotulo: "Banco", valor: -1, negativo: true });
   });
 });

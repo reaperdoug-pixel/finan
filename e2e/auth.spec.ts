@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { revogarSessoesDoEmail } from "./banco";
 import { E2E_EMAIL, E2E_EMAIL_BLOQUEIO } from "./credenciais";
-import { entrar } from "./helpers";
+import { abrirMenuDaConta, entrar, esperarInicio } from "./helpers";
 
 test.describe("autenticação", () => {
   test("login com sucesso leva ao app", async ({ page }) => {
     await entrar(page);
-    await expect(page.getByRole("heading", { name: "Painel" })).toBeVisible();
+    await esperarInicio(page);
     await expect(page).not.toHaveURL(/\/login/);
   });
 
@@ -18,8 +18,9 @@ test.describe("autenticação", () => {
 
   test("logout volta ao login", async ({ page }) => {
     await entrar(page);
-    await expect(page.getByRole("heading", { name: "Painel" })).toBeVisible();
-    await page.getByRole("banner").getByRole("button", { name: "Sair" }).click();
+    await esperarInicio(page);
+    await abrirMenuDaConta(page);
+    await page.getByRole("button", { name: "Sair" }).click();
     await expect(page).toHaveURL(/\/login/);
     await page.goto("/lancamentos");
     await expect(page).toHaveURL(/\/login/);
@@ -31,11 +32,11 @@ test.describe("autenticação", () => {
     // Não navega de novo para /login: isso apagaria o destino guardado no state.
     await entrar(page, { irAoLogin: false });
     await expect(page).toHaveURL(/\/lancamentos/);
-    await expect(page.getByRole("heading", { name: "Lançamentos" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /^Lançamentos de / })).toBeVisible();
   });
 
   test("sessão revogada mostra o aviso e redireciona ao login", async ({ page }) => {
-    // Conta as chamadas à API em andamento: o Painel faz mais de uma ao abrir, e se uma
+    // Conta as chamadas à API em andamento: o Início faz mais de uma ao abrir, e se uma
     // delas ainda estiver em voo ao revogar, o 401 chega antes do clique e o link some.
     let emVoo = 0;
     const daApi = (url: string) => new URL(url).pathname.startsWith("/api/");
@@ -50,12 +51,12 @@ test.describe("autenticação", () => {
 
     const dadosDoPainel = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/painel");
     await entrar(page);
-    await expect(page.getByRole("heading", { name: "Painel" })).toBeVisible();
+    await esperarInicio(page);
     await dadosDoPainel;
     await expect.poll(() => emVoo).toBe(0);
     const n = await revogarSessoesDoEmail(E2E_EMAIL);
     expect(n).toBeGreaterThan(0);
-    await page.getByRole("link", { name: "Lançamentos" }).click();
+    await page.getByRole("navigation", { name: "Atalhos" }).getByRole("link", { name: "Lançamentos" }).click();
     await expect(page).toHaveURL(/\/login/);
     await expect(page.getByText("Sua sessão expirou. Entre de novo para continuar.")).toBeVisible();
   });

@@ -11,7 +11,7 @@ import {
 } from "../titulares";
 import { api, ApiErro } from "../api";
 import { DialogoSenha } from "../componentes/DialogoSenha";
-import { EsqueletoLista, EstadoVazio } from "../componentes/Estados";
+import { Erro, EsqueletoLista, EstadoVazio } from "../componentes/Estados";
 import { LinkConvite } from "../componentes/LinkConvite";
 import { Modal } from "../componentes/Modal";
 import { rotaInicial } from "../rotas";
@@ -21,6 +21,7 @@ import type { Permissoes } from "../tipos";
 export function Titulares() {
   const { usuario, permissoes } = useMe();
   const [lista, setLista] = useState<Titular[]>([]);
+  const [carregado, setCarregado] = useState(false);
   const [convites, setConvites] = useState<ConviteAdmin[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
@@ -42,6 +43,7 @@ export function Titulares() {
     ]);
     setLista(t.titulares);
     setConvites(convitesDeTitular(c.convites));
+    setCarregado(true);
   }, []);
   useEffect(() => {
     if (usuario.papel !== "admin") return;
@@ -51,14 +53,14 @@ export function Titulares() {
   if (usuario.papel !== "admin") return <Navigate to={rotaInicial(permissoes, usuario.papel)} replace />;
 
   return (
-    <>
-      <div className="pagina-cab">
+    <div className="pg junta">
+      <div className="cab">
         <h1>Titulares</h1>
         <button type="button" className="btn" onClick={() => setConvidando(true)}>
           Novo convite
         </button>
       </div>
-      {erro ? <p className="erro" role="alert">{erro}</p> : null}
+      <Erro>{erro}</Erro>
       {link ? <LinkConvite link={link} /> : null}
       {convidando ? (
         <ConviteTitular
@@ -70,28 +72,34 @@ export function Titulares() {
           }}
         />
       ) : null}
-      <h2>Espaços</h2>
-      <ul className="lista">
+      <section aria-labelledby="espacos">
+        <div className="tit">
+          <h2 id="espacos">Espaços</h2>
+        </div>
+      {!carregado && !erro ? <EsqueletoLista rotulo="Carregando titulares" /> : null}
+      <ul className="ls">
         {lista.map((t) => (
-          <li key={t.id}>
-            <strong>{t.nome}</strong>
-            <span className="meta">
-              {t.ativo ? "Ativo" : "Inativo"} ·{" "}
-              {textoAcessos({
-                usados: t.vinculadosAtivos + t.convitesPendentes,
-                maximo: t.limiteVinculados,
-              })}
-              {t.convitesPendentes ? ` (${t.convitesPendentes} convite(s) pendente(s))` : null}
-            </span>
-            <span className="meta">
-              {t.donoEmail ? `${t.donoEmail} · ` : null}
-              {textoUso(t)}
+          <li key={t.id} className="reg">
+            <span className="tx">
+              <b>{t.nome}</b>
+              <small>
+                {t.ativo ? "Ativo" : "Inativo"},{" "}
+                {textoAcessos({
+                  usados: t.vinculadosAtivos + t.convitesPendentes,
+                  maximo: t.limiteVinculados,
+                })}
+                {t.convitesPendentes
+                  ? ` (${t.convitesPendentes} ${t.convitesPendentes === 1 ? "convite pendente" : "convites pendentes"})`
+                  : null}
+              </small>
+              {t.donoEmail ? <small>{t.donoEmail}</small> : null}
+              <small>{textoUso(t)}</small>
             </span>
             <div className="acoes">
               {t.ativo ? (
                 <button
                   type="button"
-                  className="btn-sec"
+                  className="lk"
                   aria-expanded={abertos === t.id}
                   onClick={() => setAbertos(abertos === t.id ? null : t.id)}
                 >
@@ -99,20 +107,20 @@ export function Titulares() {
                 </button>
               ) : null}
               {t.limiteVinculados !== null ? (
-                <button type="button" className="btn-sec" onClick={() => setEditandoLimite(t)}>
+                <button type="button" className="lk" onClick={() => setEditandoLimite(t)}>
                   Limite
                 </button>
               ) : null}
               {/* O admin recupera a própria senha pelo comando no servidor (docs/BACKUP.md). */}
               {t.ativo && t.donoId && t.limiteVinculados !== null ? (
-                <button type="button" className="btn-sec" onClick={() => setRedefinir(t)}>
+                <button type="button" className="lk" onClick={() => setRedefinir(t)}>
                   Redefinir senha
                 </button>
               ) : null}
               {t.ativo ? (
                 <button
                   type="button"
-                  className="btn-perigo"
+                  className="lk verm"
                   onClick={() => setAlvo({ id: t.id, acao: "inativar", nome: t.nome })}
                 >
                   Inativar
@@ -120,7 +128,7 @@ export function Titulares() {
               ) : (
                 <button
                   type="button"
-                  className="btn"
+                  className="lk"
                   onClick={() => setAlvo({ id: t.id, acao: "reativar", nome: t.nome })}
                 >
                   Reativar
@@ -128,13 +136,14 @@ export function Titulares() {
               )}
             </div>
             {abertos === t.id ? (
-              <div className="acessos-titular">
+              <div className="largo recuo">
                 <AcessosDoTitular titularId={t.id} aoRedefinir={setRedefinirVinculado} />
               </div>
             ) : null}
           </li>
         ))}
       </ul>
+      </section>
       {editandoLimite ? (
         <FormLimite
           titular={editandoLimite}
@@ -146,23 +155,27 @@ export function Titulares() {
         />
       ) : null}
       {convites.length ? (
-        <>
-          <h2>Convites de titular</h2>
-          <ul className="lista">
+        <section aria-labelledby="convites-titular">
+          <div className="tit">
+            <h2 id="convites-titular">Convites de titular</h2>
+          </div>
+          <ul className="ls">
             {convites.map((c) => (
-              <li key={c.id}>
-                <strong>{c.email}</strong>
-                <span className="meta">
-                  {c.nomeTitular} · {ROTULO_STATUS[c.status]}
-                  {c.status === "pendente" ? `, vence em ${dataHora(c.expiraEm)}` : null} · {textoAbertura(c)}
+              <li key={c.id} className="reg">
+                <span className="tx">
+                  <b>{c.email}</b>
+                  <small>
+                    {c.nomeTitular}. {ROTULO_STATUS[c.status]}
+                    {c.status === "pendente" ? `, vence em ${dataHora(c.expiraEm)}` : null}, {textoAbertura(c)}
+                  </small>
                 </span>
                 <div className="acoes">
                   {c.status === "pendente" ? (
-                    <button type="button" className="btn-perigo" onClick={() => setCancelar(c)}>
+                    <button type="button" className="lk verm" onClick={() => setCancelar(c)}>
                       Cancelar
                     </button>
                   ) : (
-                    <button type="button" className="btn-sec" onClick={() => setReenviar(c)}>
+                    <button type="button" className="lk" onClick={() => setReenviar(c)}>
                       Gerar de novo
                     </button>
                   )}
@@ -170,7 +183,7 @@ export function Titulares() {
               </li>
             ))}
           </ul>
-        </>
+        </section>
       ) : null}
       {redefinir ? (
         <DialogoSenha
@@ -224,6 +237,10 @@ export function Titulares() {
       ) : null}
       {alvo ? (
         <DialogoSenha
+          perigo={alvo.acao === "inativar"}
+          explicacao={
+            alvo.acao === "inativar" ? "Todas as pessoas deste espaço perdem o acesso na hora." : undefined
+          }
           titulo={`${alvo.acao === "inativar" ? "Inativar" : "Reativar"} ${alvo.nome}`}
           aoFechar={() => setAlvo(null)}
           aoConfirmar={async (senha) => {
@@ -233,7 +250,7 @@ export function Titulares() {
           }}
         />
       ) : null}
-    </>
+    </div>
   );
 }
 
@@ -270,7 +287,6 @@ function ConviteTitular({
   return (
     <Modal
       titulo="Convidar titular"
-      icone="mais"
       rotuloSalvar="Gerar convite"
       dica="O link vale 7 dias e só aparece agora."
       erro={erro}
@@ -316,22 +332,22 @@ function AcessosDoTitular({
       .catch((e) => setErro(e instanceof ApiErro ? e.message : "Falha ao carregar"));
   }, [titularId]);
 
-  if (erro) return <p className="erro" role="alert">{erro}</p>;
+  if (erro) return <Erro>{erro}</Erro>;
   if (!dados) return <EsqueletoLista linhas={2} rotulo="Carregando acessos" />;
   if (!dados.usuarios.length && !dados.convitesPendentes.length) {
     return <EstadoVazio titulo="Nenhum acesso liberado" />;
   }
   return (
-    <ul className="lista">
+    <ul className="ls">
       {dados.usuarios.map((u) => (
-        <li key={u.id}>
-          {u.email}
-          <span className="meta">
-            {u.ativo ? "Ativo" : "Inativo (não conta)"} · {resumoPermissoes(u.permissoes)}
+        <li key={u.id} className="reg">
+          <span className="tx">
+            <b>{u.email}</b>
+            <small>{u.ativo ? resumoPermissoes(u.permissoes) : "Inativo, não conta no limite"}</small>
           </span>
           {u.ativo ? (
             <div className="acoes">
-              <button type="button" className="btn-sec" onClick={() => aoRedefinir(u)}>
+              <button type="button" className="lk" onClick={() => aoRedefinir(u)}>
                 Redefinir senha
               </button>
             </div>
@@ -339,10 +355,12 @@ function AcessosDoTitular({
         </li>
       ))}
       {dados.convitesPendentes.map((c) => (
-        <li key={c.id}>
-          {c.email}
-          <span className="meta">
-            Convite pendente, expira em {new Date(c.expiraEm).toLocaleString("pt-BR")} · {textoAbertura(c)}
+        <li key={c.id} className="reg">
+          <span className="tx">
+            <b>{c.email}</b>
+            <small>
+              Convite pendente, vence em {dataHora(c.expiraEm)}, {textoAbertura(c)}
+            </small>
           </span>
         </li>
       ))}
@@ -381,7 +399,6 @@ function FormLimite({
   return (
     <Modal
       titulo={`Limite de acessos de ${titular.nome}`}
-      icone="pessoas"
       rotuloSalvar="Salvar limite"
       dica={`Hoje usa ${usados} (vinculados ativos + convites pendentes). Baixar o limite não tira ninguém: só impede novos convites.`}
       erro={erro}
@@ -403,7 +420,7 @@ function FormLimite({
       </label>
       <label>
         Sua senha
-        <input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
+        <input type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
       </label>
     </Modal>
   );

@@ -1,3 +1,4 @@
+import { formatBRL } from "@finan/shared";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 
 export const VALOR_OCULTO = "R$ •••••";
@@ -24,4 +25,14 @@ export function PrivacidadeProvider({ children }: { children: ReactNode }) {
 
 export function usePrivacidade(): PrivacidadeCtx {
   return useContext(Ctx);
+}
+
+/** Formata centavos respeitando "Ocultar valores". Com valores ocultos, nem o sinal aparece. */
+export function useDinheiro(): (centavos: number) => string {
+  const { oculto } = usePrivacidade();
+  return useCallback(
+    (centavos: number) =>
+      mascararValor(`${centavos < 0 ? "−" : ""}${formatBRL(Math.abs(centavos))}`, oculto),
+    [oculto],
+  );
 }

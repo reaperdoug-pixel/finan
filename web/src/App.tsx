@@ -1,5 +1,4 @@
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
-import { BotaoSuporte } from "./componentes/Ajuda";
 import type { EstadoLogin } from "./destino";
 import { Layout } from "./componentes/Layout";
 import { rotaInicial } from "./rotas";
@@ -12,6 +11,7 @@ import { Inativos } from "./telas/Inativos";
 import { Lancamentos } from "./telas/Lancamentos";
 import { Log } from "./telas/Log";
 import { Login } from "./telas/Login";
+import { Mais } from "./telas/Mais";
 import { Novidades } from "./telas/Novidades";
 import { PainelGeral } from "./telas/Painel";
 import { Orcamentos } from "./telas/Orcamentos";
@@ -22,7 +22,7 @@ import { Titulares } from "./telas/Titulares";
 function ExigirLogin() {
   const { me, carregando, expirou } = useSessao();
   const local = useLocation();
-  if (carregando) return <p className="vazio">Carregando…</p>;
+  if (carregando) return <p className="pg t2">Carregando…</p>;
   if (!me) {
     // Guarda a rota atual para voltar a ela depois do login.
     const estado: EstadoLogin = { de: local.pathname + local.search, expirou };
@@ -38,31 +38,29 @@ function Inicio() {
 
 export function App() {
   return (
-    <>
-      <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route path="/convite/:token" element={<Convite />} />
-        <Route path="/redefinicao/:token" element={<Redefinicao />} />
-        <Route element={<ExigirLogin />}>
-          <Route element={<Layout />}>
-            <Route path="/" element={<Inicio />} />
-            <Route path="/painel" element={<PainelGeral />} />
-            <Route path="/analises" element={<Analises />} />
-            <Route path="/lancamentos" element={<Lancamentos />} />
-            <Route path="/categorias" element={<Categorias />} />
-            <Route path="/contas" element={<Contas />} />
-            <Route path="/contatos" element={<Contatos />} />
-            <Route path="/orcamentos" element={<Orcamentos />} />
-            <Route path="/inativos" element={<Inativos />} />
-            <Route path="/pessoas" element={<Pessoas />} />
-            <Route path="/log" element={<Log />} />
-            <Route path="/titulares" element={<Titulares />} />
-            <Route path="/novidades" element={<Novidades />} />
-          </Route>
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/convite/:token" element={<Convite />} />
+      <Route path="/redefinicao/:token" element={<Redefinicao />} />
+      <Route element={<ExigirLogin />}>
+        <Route element={<Layout />}>
+          <Route path="/" element={<Inicio />} />
+          <Route path="/painel" element={<PainelGeral />} />
+          <Route path="/analises" element={<Analises />} />
+          <Route path="/lancamentos" element={<Lancamentos />} />
+          <Route path="/categorias" element={<Categorias />} />
+          <Route path="/contas" element={<Contas />} />
+          <Route path="/contatos" element={<Contatos />} />
+          <Route path="/orcamentos" element={<Orcamentos />} />
+          <Route path="/inativos" element={<Inativos />} />
+          <Route path="/pessoas" element={<Pessoas />} />
+          <Route path="/log" element={<Log />} />
+          <Route path="/titulares" element={<Titulares />} />
+          <Route path="/mais" element={<Mais />} />
+          <Route path="/novidades" element={<Novidades />} />
         </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-      <BotaoSuporte />
-    </>
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }

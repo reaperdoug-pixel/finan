@@ -1,316 +1,164 @@
-import { formatBRL } from "@finan/shared";
-import { useCallback, useEffect, useState } from "react";
-import { api, ApiErro } from "../api";
+import { useState, type ReactNode } from "react";
+import { useAcoes } from "../acoes";
+import { api } from "../api";
 import { DialogoSenha } from "../componentes/DialogoSenha";
-import { EsqueletoLista, EstadoVazio } from "../componentes/Estados";
+import { Erro, EsqueletoLista, EstadoVazio } from "../componentes/Estados";
+import { useApi } from "../dados";
 import { formatarData, rotuloTipo } from "../formato";
+import { useDinheiro } from "../privacidade";
 import { useMe } from "../sessao";
 import type { ListaInativos } from "../tipos";
 
-type Alvo = {
-  tipo:
-    | "lancamento"
-    | "categoria"
-    | "conta"
-    | "contato"
-    | "orcamento"
-    | "recorrencia"
-    | "transferencia"
-    | "usuario";
+interface Linha {
   id: string;
   nome: string;
-};
+  detalhe?: ReactNode;
+  /** Por que ainda não dá para reativar, como a API explicou. */
+  impedimento: { mensagem: string } | null;
+}
 
+interface Grupo {
+  titulo: string;
+  /** Caminho da API: `/<rota>/<id>/reativar`. */
+  rota: string;
+  podeReativar: boolean;
+  linhas: Linha[];
+}
+
+/** Tudo que saiu da vista. Reativar pede senha, como inativar. */
 export function Inativos() {
-  const { usuario, permissoes } = useMe();
-  const [dados, setDados] = useState<ListaInativos | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
-  const [alvo, setAlvo] = useState<Alvo | null>(null);
+  const { usuario, permissoes: p } = useMe();
+  const { mudou, avisar } = useAcoes();
+  const rs = useDinheiro();
+  const { dados, erro } = useApi<ListaInativos>("/inativos", "Não foi possível carregar os inativos");
+  const [alvo, setAlvo] = useState<{ rota: string; id: string; nome: string } | null>(null);
 
-  const carregar = useCallback(async () => {
-    setDados(await api<ListaInativos>("/inativos"));
-  }, []);
-  useEffect(() => {
-    carregar().catch((e) => setErro(e instanceof ApiErro ? e.message : "Falha ao carregar"));
-  }, [carregar]);
-
-  function rota(a: Alvo): string {
-    switch (a.tipo) {
-      case "lancamento":
-        return `/lancamentos/${a.id}/reativar`;
-      case "categoria":
-        return `/categorias/${a.id}/reativar`;
-      case "conta":
-        return `/contas/${a.id}/reativar`;
-      case "contato":
-        return `/contatos/${a.id}/reativar`;
-      case "orcamento":
-        return `/orcamentos/${a.id}/reativar`;
-      case "recorrencia":
-        return `/recorrencias/${a.id}/reativar`;
-      case "transferencia":
-        return `/transferencias/${a.id}/reativar`;
-      case "usuario":
-        return `/usuarios/${a.id}/reativar`;
-      default: {
-        const _e: never = a.tipo;
-        return _e;
-      }
-    }
-  }
-
-  const vazio =
-    dados &&
-    dados.lancamentos.length +
-      dados.categorias.length +
-      dados.contas.length +
-      dados.contatos.length +
-      dados.orcamentos.length +
-      dados.recorrencias.length +
-      dados.transferencias.length +
-      dados.usuarios.length ===
-      0;
+  const grupos: Grupo[] = dados
+    ? [
+        {
+          titulo: "Lançamentos",
+          rota: "lancamentos",
+          podeReativar: p.lancamentos.excluir,
+          linhas: dados.lancamentos.map((l) => ({
+            ...l,
+            nome: l.descricao,
+            detalhe: `${rotuloTipo(l.tipo)} de ${rs(l.valor)}, em ${formatarData(l.data)}`,
+          })),
+        },
+        {
+          titulo: "Transferências",
+          rota: "transferencias",
+          podeReativar: p.lancamentos.excluir,
+          linhas: dados.transferencias.map((t) => ({
+            ...t,
+            nome: t.descricao,
+            detalhe: `${rs(t.valor)}, de ${t.contaOrigemNome} para ${t.contaDestinoNome}, em ${formatarData(t.data)}`,
+          })),
+        },
+        {
+          titulo: "Recorrências",
+          rota: "recorrencias",
+          podeReativar: p.lancamentos.excluir,
+          linhas: dados.recorrencias.map((r) => ({
+            ...r,
+            nome: r.descricao,
+            detalhe: `${rs(r.valor)} ${r.frequencia === "mensal" ? "todo mês" : "todo ano"}, desde ${formatarData(r.inicio)}${r.fim ? ` até ${formatarData(r.fim)}` : ""}`,
+          })),
+        },
+        {
+          titulo: "Orçamentos",
+          rota: "orcamentos",
+          podeReativar: p.orcamentos.excluir,
+          linhas: dados.orcamentos.map((o) => ({
+            ...o,
+            nome: o.categoriaNome,
+            detalhe: `Limite de ${rs(o.valorPadrao)} por mês`,
+          })),
+        },
+        {
+          titulo: "Categorias",
+          rota: "categorias",
+          podeReativar: p.categorias.excluir,
+          linhas: dados.categorias,
+        },
+        {
+          titulo: "Contas",
+          rota: "contas",
+          podeReativar: p.contas.excluir,
+          linhas: dados.contas.map((c) => ({ ...c, detalhe: rotuloTipo(c.tipo) })),
+        },
+        {
+          titulo: "Contatos",
+          rota: "contatos",
+          podeReativar: p.contatos.excluir,
+          linhas: dados.contatos.map((c) => ({ ...c, detalhe: rotuloTipo(c.papel) })),
+        },
+        {
+          titulo: "Pessoas",
+          rota: "usuarios",
+          podeReativar: usuario.papel !== "vinculado",
+          linhas: usuario.papel === "vinculado" ? [] : dados.usuarios.map((u) => ({ ...u, nome: u.email })),
+        },
+      ].filter((g) => g.linhas.length > 0)
+    : [];
 
   return (
-    <>
-      <div className="pagina-cab">
+    <div className="pg junta">
+      <div className="cab">
         <div>
           <h1>Inativos</h1>
-          <p className="meta">O que foi inativado continua no histórico. Reativar pede a sua senha</p>
+          <p className="meta">Nada aqui foi apagado. Para trazer de volta, confirme com a sua senha.</p>
         </div>
       </div>
-      {erro ? <p className="erro" role="alert">{erro}</p> : null}
-      {!dados && !erro ? <EsqueletoLista linhas={4} rotulo="Carregando inativos" /> : null}
-      {vazio ? (
-        <EstadoVazio titulo="Nada inativo no momento" descricao="O que for inativado aparece aqui para reativar." />
-      ) : null}
-      {dados?.lancamentos.length ? (
-        <>
-          <h2>Lançamentos</h2>
-          <ul className="lista">
-            {dados.lancamentos.map((l) => (
-              <li key={l.id} className={`caderno ${l.tipo}`}>
-                <span className={`marca-tipo ${l.tipo}`} aria-hidden="true">
-                  {l.tipo === "receita" ? "+" : "−"}
-                </span>
-                <strong>{l.descricao}</strong>
-                <span className={`valor ${l.tipo}`}>
-                  {l.tipo === "despesa" ? "−" : "+"}
-                  {formatBRL(l.valor)}
-                </span>
-                <span className="meta">{formatarData(l.data)}</span>
-                {l.impedimento ? <p className="aviso">{l.impedimento.mensagem}</p> : null}
-                {permissoes.lancamentos.excluir ? (
-                  <div className="acoes">
+      <Erro>{erro}</Erro>
+      {dados === null ? (
+        erro ? null : <EsqueletoLista rotulo="Carregando inativos" />
+      ) : grupos.length === 0 ? (
+        <EstadoVazio titulo="Nada inativo" descricao="O que você inativar aparece aqui e pode voltar." />
+      ) : (
+        grupos.map((g) => (
+          <section key={g.rota} aria-labelledby={`inat-${g.rota}`}>
+            <div className="tit">
+              <h2 id={`inat-${g.rota}`}>{g.titulo}</h2>
+              <span className="mini t2">{g.linhas.length}</span>
+            </div>
+            <ul className="ls">
+              {g.linhas.map((l) => (
+                <li key={l.id} className="reg">
+                  <span className="tx">
+                    <b>{l.nome}</b>
+                    {l.detalhe ? <small>{l.detalhe}</small> : null}
+                    {l.impedimento ? <span className="impede">{l.impedimento.mensagem}</span> : null}
+                  </span>
+                  {g.podeReativar ? (
                     <button
                       type="button"
-                      className="btn"
+                      className="sec"
+                      aria-label={`Reativar ${l.nome}`}
                       disabled={Boolean(l.impedimento)}
-                      onClick={() => setAlvo({ tipo: "lancamento", id: l.id, nome: l.descricao })}
+                      onClick={() => setAlvo({ rota: g.rota, id: l.id, nome: l.nome })}
                     >
                       Reativar
                     </button>
-                  </div>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      {dados?.categorias.length ? (
-        <>
-          <h2>Categorias</h2>
-          <ul className="lista">
-            {dados.categorias.map((c) => (
-              <li key={c.id}>
-                <strong>{c.nome}</strong>
-                {c.impedimento ? <p className="aviso">{c.impedimento.mensagem}</p> : null}
-                {permissoes.categorias.excluir ? (
-                  <div className="acoes">
-                    <button
-                      type="button"
-                      className="btn"
-                      disabled={Boolean(c.impedimento)}
-                      onClick={() => setAlvo({ tipo: "categoria", id: c.id, nome: c.nome })}
-                    >
-                      Reativar
-                    </button>
-                  </div>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      {dados?.contas.length ? (
-        <>
-          <h2>Contas</h2>
-          <ul className="lista">
-            {dados.contas.map((c) => (
-              <li key={c.id}>
-                <strong>{c.nome}</strong>
-                <span className="meta">{rotuloTipo(c.tipo)}</span>
-                {permissoes.contas.excluir ? (
-                  <div className="acoes">
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => setAlvo({ tipo: "conta", id: c.id, nome: c.nome })}
-                    >
-                      Reativar
-                    </button>
-                  </div>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      {dados?.contatos.length ? (
-        <>
-          <h2>Contatos</h2>
-          <ul className="lista">
-            {dados.contatos.map((c) => (
-              <li key={c.id}>
-                <strong>{c.nome}</strong>
-                <span className="meta">
-                  {c.tipo.toUpperCase()} · {rotuloTipo(c.papel)}
-                </span>
-                {permissoes.contatos.excluir ? (
-                  <div className="acoes">
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => setAlvo({ tipo: "contato", id: c.id, nome: c.nome })}
-                    >
-                      Reativar
-                    </button>
-                  </div>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      {dados?.orcamentos.length ? (
-        <>
-          <h2>Orçamentos</h2>
-          <ul className="lista">
-            {dados.orcamentos.map((o) => (
-              <li key={o.id}>
-                <strong>{o.categoriaNome}</strong>
-                <span className="meta">Limite padrão {formatBRL(o.valorPadrao)}</span>
-                {permissoes.orcamentos.excluir ? (
-                  <div className="acoes">
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => setAlvo({ tipo: "orcamento", id: o.id, nome: o.categoriaNome })}
-                    >
-                      Reativar
-                    </button>
-                  </div>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      {dados?.recorrencias.length ? (
-        <>
-          <h2>Recorrências</h2>
-          <ul className="lista">
-            {dados.recorrencias.map((r) => (
-              <li key={r.id}>
-                <strong>{r.descricao}</strong>
-                <span className="meta">
-                  {formatBRL(r.valor)} · {r.frequencia === "mensal" ? "Mensal" : "Anual"} · início{" "}
-                  {formatarData(r.inicio)}
-                  {r.fim ? ` · até ${formatarData(r.fim)}` : ""}
-                </span>
-                {permissoes.lancamentos.excluir ? (
-                  <div className="acoes">
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() =>
-                        setAlvo({ tipo: "recorrencia", id: r.id, nome: r.descricao })
-                      }
-                    >
-                      Reativar
-                    </button>
-                  </div>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      {dados?.transferencias.length ? (
-        <>
-          <h2>Transferências</h2>
-          <ul className="lista">
-            {dados.transferencias.map((t) => (
-              <li key={t.id}>
-                <strong>{t.descricao}</strong>
-                <span className="meta">
-                  {formatBRL(t.valor)} · {t.contaOrigemNome} → {t.contaDestinoNome} ·{" "}
-                  {formatarData(t.data)}
-                </span>
-                {t.impedimento ? <p className="aviso">{t.impedimento.mensagem}</p> : null}
-                {permissoes.lancamentos.excluir ? (
-                  <div className="acoes">
-                    <button
-                      type="button"
-                      className="btn"
-                      disabled={Boolean(t.impedimento)}
-                      onClick={() =>
-                        setAlvo({ tipo: "transferencia", id: t.id, nome: t.descricao })
-                      }
-                    >
-                      Reativar
-                    </button>
-                  </div>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      {usuario.papel !== "vinculado" && dados?.usuarios.length ? (
-        <>
-          <h2>Pessoas</h2>
-          <ul className="lista">
-            {dados.usuarios.map((u) => (
-              <li key={u.id}>
-                <strong>{u.email}</strong>
-                {u.impedimento ? <p className="aviso">{u.impedimento.mensagem}</p> : null}
-                <div className="acoes">
-                  <button
-                    type="button"
-                    className="btn"
-                    disabled={Boolean(u.impedimento)}
-                    onClick={() => setAlvo({ tipo: "usuario", id: u.id, nome: u.email })}
-                  >
-                    Reativar
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
       {alvo ? (
         <DialogoSenha
           titulo={`Reativar ${alvo.nome}`}
           aoFechar={() => setAlvo(null)}
           aoConfirmar={async (senha) => {
-            await api(rota(alvo), { method: "POST", body: { senha } });
+            await api(`/${alvo.rota}/${alvo.id}/reativar`, { method: "POST", body: { senha } });
             setAlvo(null);
-            await carregar();
+            mudou();
+            avisar(`${alvo.nome} voltou.`);
           }}
         />
       ) : null}
-    </>
+    </div>
   );
 }
